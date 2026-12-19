@@ -9,31 +9,58 @@ jobs:
       matrix:
         stack: [rust, elixir]
         machine: [linux-x86_64, linux-aarch64, windows-x86_64, macos-aarch64]
-    runs-on: ${{ matrix.machine }}-${{ matrix.stack }}
+    runs-on: ${{ matrix.machine == 'linux-x86_64' && 'ubuntu-22.04' || format('{0}-{1}', matrix.machine, matrix.stack) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: matrix.machine == 'linux-x86_64' && matrix.stack == 'rust'
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - if: matrix.machine == 'linux-x86_64' && matrix.stack == 'elixir'
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
+        with:
+          otp-version: '29.2'
+          elixir-version: '1.20.5'
+      - if: matrix.machine == 'linux-x86_64'
+        run: bash .forgejo/tools.sh ${{ matrix.stack }}
       - run: make build IMPL=${{ matrix.stack }} FLAVOR=web
       - run: make ci IMPL=${{ matrix.stack }} FLAVOR=web
       - run: make build IMPL=${{ matrix.stack }} PROFILE=release
       - run: make bench IMPL=${{ matrix.stack }}
   portable:
-    runs-on: linux-x86_64-rust
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make build IMPL=rust ARCH=wasm32
-  browser:
-    runs-on: linux-x86_64-browser
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
-          persist-credentials: false
-      - run: npm ci --prefix browser --ignore-scripts
-      - run: make build IMPL=all FLAVOR=web
+          toolchain: stable
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
       - run: make build IMPL=rust ARCH=wasm32
       - run: node browser/wasm.mjs
+  browser:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
+        with:
+          otp-version: '29.2'
+          elixir-version: '1.20.5'
+      - run: npm ci --prefix browser --ignore-scripts
+      - run: browser/node_modules/.bin/playwright install --with-deps chrome
+      - run: make build IMPL=all FLAVOR=web
       - run: sh browser/parity.sh
       - run: sh browser/smoke.sh
