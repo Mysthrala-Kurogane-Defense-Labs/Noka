@@ -1,0 +1,30 @@
+[
+  {
+    "input": "[]",
+    "code": "E_SCHEMA"
+  },
+  {
+    "input": "{\"v\":1,\"rev\":1,\"view\":3,\"op\":\"init\",\"root\":{}}",
+    "code": "E_SCHEMA"
+  },
+  {
+    "input": "{\"v\":1,\"rev\":1,\"view\":\"sample\",\"op\":\"init\",\"root\":{\"id\":\"root\",\"type\":\"metric\",\"label\":\"A\",\"value\":null}}",
+    "code": "E_FRAME"
+  },
+  {
+    "input": "{\"v\":1,\"rev\":1,\"view\":\"bad-ID\",\"op\":\"init\",\"root\":{}}",
+    "code": "E_ID"
+  },
+  {
+    "input": "{\"v\":1,\"v\":1}",
+    "code": "E_FRAME"
+  },
+  {
+    "input": "{\"v\":2}",
+    "code": "E_VERSION"
+  },
+  {
+    "input": "{\"v\":1,\"rev\":2,\"view\":\"sample\",\"op\":\"remove\",\"id\":\"a\"}",
+    "code": "E_REV"
+  }
+]

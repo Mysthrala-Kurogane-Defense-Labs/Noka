@@ -160,7 +160,8 @@ defmodule Noka do
   defp ensure(false, code), do: throw(code)
 
   defp id(k) do
-    ensure(is_binary(k) and Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, k), @id)
+    ensure(is_binary(k), @schema)
+    ensure(Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, k), @id)
     k
   end
 

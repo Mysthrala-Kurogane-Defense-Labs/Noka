@@ -45,4 +45,4 @@ bench:
 audit:
 	cargo audit
 sbom:
-	syft dir:. --source-name noka-rust --source-version 0.1.0 --exclude "./target/**" --exclude "./_build/**" --exclude "./deps/**" -o cyclonedx-json=../rust.cdx.json
+	syft dir:. --source-name noka-rust --source-version 1.0.0 --exclude "./target/**" --exclude "./_build/**" --exclude "./deps/**" -o cyclonedx-json=../rust.cdx.json

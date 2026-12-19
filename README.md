@@ -2,7 +2,7 @@
 
 Noka applies complete, revisioned NDJSON messages to a local view. The Rust and Elixir libraries are independent. Both render ordinary HTML, retain local edits and reject invalid changes atomically. The demonstration uses synthetic records only.
 
-GitHub is the downstream mirror for reviewed main commits and individually approved stable tags. Development, CI and release decisions happen upstream. Mirror publication has not started. Do not send private evidence or credentials. See [security reporting](SECURITY.md) and the [acceptance record](STATUS.md).
+GitHub is the downstream mirror for reviewed main commits and individually approved stable tags. Development, CI and release decisions happen upstream. Do not send private evidence or credentials. See [security reporting](SECURITY.md) and the [acceptance record](STATUS.md).
 
 ## Rust
 
@@ -52,6 +52,6 @@ make build IMPL=rust ARCH=wasm32
 node browser/wasm.mjs
 ~~~
 
-Minimal and industrial select offline libraries with no industrial writes. Web, local and full add the read-only server. These are policy presets with shared feature sets. Use make dev for one stack at a time. Rust cross-builds need the target standard library, linker and sysroot. CI requires cargo-audit, OSV-Scanner and Syft. Browser-only checks use Node, Playwright and installed stable Chrome. Run npm ci --prefix browser --ignore-scripts, sh browser/parity.sh, then node browser/check.mjs with both demos running.
+Minimal and industrial select offline libraries with no industrial writes. Web, local and full add the read-only server. These are policy presets with shared feature sets. Use make dev for one stack at a time. Rust cross-builds need the target standard library, linker and sysroot. CI requires cargo-audit, OSV-Scanner and Syft. Browser-only checks use Node, Playwright and installed stable Chrome. Run npm ci --prefix browser --ignore-scripts, sh browser/parity.sh, then sh browser/smoke.sh on Linux with both ports free. The harness launches the demos, runs keyboard, accessibility and simulated network loss checks, then stops the servers.
 
 See the [wire contract](spec/v1.md), [host guide](docs/host.md), [component guide](docs/components.md), [dependency inventory](docs/dependencies.md) and [measurements](docs/measurements.md). Licensed under [Apache 2.0](LICENSE).

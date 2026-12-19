@@ -78,3 +78,5 @@ Windows x86_64, all web features. Source bytes sum regular files in each resolve
 Serde and serde_json provide a maintained JSON parser with a custom duplicate-key visitor. Axum handles HTTP, Tokio supplies timers and async IO, and futures-util drives finite SSE streams. The Rust reducer has no external crates.
 
 Elixir minimal uses OTP JSON. Phoenix and LiveView supply routing, HEEx and stateful browser updates. Bandit serves HTTP and Jason supports Phoenix serialization. Credo checks style and complexity, Dialyxir checks inferred types and Sobelow reviews Phoenix code. Playwright runs only in the separate browser suite.
+
+Browser-only packages measured in the Windows test installation include Playwright 1.66.1 (5,110,164 bytes plus 14,151,675 for playwright-core) for real keyboard and network checks, and axe-core 4.14.1 (3,437,349 bytes) for accessibility rules. No browser package is linked into either application.

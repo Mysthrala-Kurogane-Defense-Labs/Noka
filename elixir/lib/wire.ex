@@ -36,12 +36,23 @@ defmodule Noka.Wire do
         integer: &integer/1
       })
 
-    if tail =~ ~r/\A[ \t\r]*\z/ and is_map(m), do: {:ok, m}, else: {:error, "E_FRAME"}
+    cond do
+      not Regex.match?(~r/\A[ \t\r]*\z/, tail) -> {:error, "E_FRAME"}
+      null?(m) -> {:error, "E_FRAME"}
+      not is_map(m) -> {:error, "E_SCHEMA"}
+      true -> {:ok, m}
+    end
   rescue
     _ -> {:error, "E_FRAME"}
   catch
     code -> {:error, code}
   end
+
+  defp null?(:null), do: true
+  defp null?(m) when is_map(m), do: Enum.any?(m, fn {_, v} -> null?(v) end)
+  defp null?(xs) when is_list(xs), do: Enum.any?(xs, &null?/1)
+  defp null?(_), do: false
+  defp integer(s) when byte_size(s) > 17, do: throw("E_FRAME")
 
   defp integer(s) do
     i = String.to_integer(s)

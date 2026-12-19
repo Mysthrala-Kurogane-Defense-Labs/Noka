@@ -20,4 +20,4 @@ All components default to ready. Explicit empty, loading and error states replac
 | diff | Preformatted lines with heading. Verify literal delimiters. |
 | evidence | Heading and list. Search from the review form and reset with a link. |
 
-The browser suite checks the synthetic review at 360, 768 and 1440 CSS pixels with and without scripts. The catalogue fixture exercises all 15 render paths. Manual screen reader verification and complete per-control interaction coverage remain open.
+The browser suite checks the synthetic review at 360, 768 and 1440 CSS pixels with and without scripts. The catalogue fixture exercises all 15 render paths. The catalogue test exercises disclosure keys, text editing, checkbox toggles, selection, disabled buttons, heading levels and table alternatives. Manual screen reader verification remains separate.

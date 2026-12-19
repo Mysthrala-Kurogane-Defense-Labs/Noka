@@ -1,3 +1,4 @@
+import {inspect,axePath} from "./accessibility.mjs";
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || "chrome"});
@@ -14,6 +15,7 @@ async function check(port,width,js) {
  });
  const denied = await page.request.get(base,{headers:{Origin:"https://example.invalid"}});
  assert.equal(denied.status(),403);
+ if(js)await page.addInitScript({path:axePath});
  await page.goto(base);
  const input=page.getByRole("textbox",{name:"Filter evidence"});
  await input.waitFor({timeout:5000});
@@ -32,6 +34,7 @@ async function check(port,width,js) {
  assert.equal(await page.locator("li:visible").count(),2);
  assert.equal(await page.getByRole("table").count(),1);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ if(js)await inspect(page);
  assert.deepEqual(errors,[]);
  console.log("PASS",port,width,js);
  await page.close();

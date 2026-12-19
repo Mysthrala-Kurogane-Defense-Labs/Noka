@@ -239,7 +239,7 @@ dependencies = [
 
 [[package]]
 name = "noka"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -251,7 +251,7 @@ dependencies = [
 
 [[package]]
 name = "noka-core"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "percent-encoding"

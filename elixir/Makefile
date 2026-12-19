@@ -34,7 +34,7 @@ lint:
 	mix credo --strict
 	mix dialyzer
 ifeq ($(web),1)
-	mix sobelow --router web/server.ex --exit
+	mix sobelow --strict --summary --router web/server.ex --exit
 endif
 test:
 	mix test --warnings-as-errors
@@ -46,4 +46,4 @@ audit:
 	mix hex.audit
 	osv-scanner scan source -L mix.lock
 sbom:
-	syft dir:. --source-name noka-elixir --source-version 0.1.0 --exclude "./target/**" --exclude "./_build/**" --exclude "./deps/**" -o cyclonedx-json=../elixir.cdx.json
+	syft dir:. --source-name noka-elixir --source-version 1.0.0 --exclude "./target/**" --exclude "./_build/**" --exclude "./deps/**" -o cyclonedx-json=../elixir.cdx.json

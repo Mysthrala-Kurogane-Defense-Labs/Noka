@@ -11,3 +11,5 @@ The read-only example has no write route. In an authenticated Axum application m
 Elixir hosts start Noka.Owner under a DynamicSupervisor with max_children, a finite idle timeout and a binding map with string keys principal, tenant, session and view. Pass trusted grants to the owner, invoke a handler only on :dispatch and suppress :retry. The gate is in-memory. On owner loss revoke the session, reauthenticate and reconcile from a trusted snapshot. Handlers needing crash-safe delivery must persist idempotency records.
 
 Do not expose either demo on a public listener. Messages are data. Labels and items are escaped even if they look like code or addresses. No message can choose an endpoint, stylesheet, callback, filesystem path or command.
+
+Use noka_core::pool::Pool with a monotonic seconds clock. Open only after authentication, resume with the complete identity, and revoke on logout. Call expire during idle maintenance. Noka.Sessions supplies the bounded OTP supervisor with open and close operations. Its default capacity is 128 owners.
