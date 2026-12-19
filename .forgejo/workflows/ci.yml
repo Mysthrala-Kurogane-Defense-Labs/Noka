@@ -15,13 +15,17 @@ jobs:
         with:
           persist-credentials: false
       - if: matrix.machine == 'linux-x86_64' && matrix.stack == 'rust'
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        run: bash .forgejo/fetch-action.sh dtolnay/rust-toolchain e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+      - if: matrix.machine == 'linux-x86_64' && matrix.stack == 'rust'
+        uses: ./.ci-actions/dtolnay/rust-toolchain
         with:
           toolchain: stable
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
       - if: matrix.machine == 'linux-x86_64' && matrix.stack == 'elixir'
-        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
+        run: bash .forgejo/fetch-action.sh erlef/setup-beam 54075bcc5e249e4758d363f27d099f55d843f124
+      - if: matrix.machine == 'linux-x86_64' && matrix.stack == 'elixir'
+        uses: ./.ci-actions/erlef/setup-beam
         with:
           otp-version: '29.2'
           elixir-version: '1.20.5'
@@ -37,7 +41,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+      - run: bash .forgejo/fetch-action.sh dtolnay/rust-toolchain e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+      - uses: ./.ci-actions/dtolnay/rust-toolchain
         with:
           toolchain: stable
           components: clippy, rustfmt
@@ -50,12 +55,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+      - run: bash .forgejo/fetch-action.sh dtolnay/rust-toolchain e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+      - uses: ./.ci-actions/dtolnay/rust-toolchain
         with:
           toolchain: stable
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
-      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
+      - run: bash .forgejo/fetch-action.sh erlef/setup-beam 54075bcc5e249e4758d363f27d099f55d843f124
+      - uses: ./.ci-actions/erlef/setup-beam
         with:
           otp-version: '29.2'
           elixir-version: '1.20.5'
