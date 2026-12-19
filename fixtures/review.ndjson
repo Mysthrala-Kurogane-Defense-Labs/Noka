@@ -1,0 +1,3 @@
+{"v":1,"view":"review","rev":1,"op":"init","root":{"id":"root","type":"stack","children":[{"id":"filter","type":"input","label":"Filter","value":""}]}}
+{"v":1,"view":"review","rev":2,"op":"append","parent":"root","node":{"id":"count","type":"metric","label":"Pending","value":3}}
+{"v":1,"view":"review","rev":3,"op":"set","id":"count","props":{"value":2}}

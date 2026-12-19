@@ -1,0 +1,13 @@
+# Hosting protocol 1
+
+Allocate a distinct reducer, local state and replay ledger per principal, tenant, session and view. Authenticate the transport and reauthorize on every reconnect. The caller supplies recovery permission. Never read it from a frame. An E_REV above current + 1 requests a fresh authenticated snapshot. A stale or conflicting revision fails. A snapshot must retain the type and parent of surviving nodes and include all removed identities in retired. Discard local state on retirement. Acknowledge the exact pending event ID before clearing a dirty value. Reset is explicit.
+
+Consume one frame at a time. Never queue more than 128. Close the stream on E_LIMIT. In Rust, check Stream::finish after EOF. In Elixir, call Noka.Wire.finish/1. Neither parser renders a partial frame. Stable errors expose no submitted input. A synchronous callback supplies backpressure. Hosts using asynchronous adapters must enforce their own queue, concurrency and idle limits.
+
+## Events
+
+The read-only example has no write route. In an authenticated Axum application mount noka::post::router with the exact origin and a Host implementation. POST /event accepts application/json with exactly id, action, object, rev and input. Only the authenticated host resolves a grant. Supply a session-specific shared gate, a current revision and trusted confirmation. Validate Host at the edge. Bind the object to its tenant and view. Serialize model writes with policy decisions and recheck revision transactionally before committing downstream effects. Record only opaque action and outcome. Never log inputs. A reserved ID is consumed even if the host handler fails. Retry acknowledgement means accepted for dispatch, not successful external execution.
+
+Elixir hosts start Noka.Owner under a DynamicSupervisor with max_children, a finite idle timeout and a binding map with string keys principal, tenant, session and view. Pass trusted grants to the owner, invoke a handler only on :dispatch and suppress :retry. The gate is in-memory. On owner loss revoke the session, reauthenticate and reconcile from a trusted snapshot. Handlers needing crash-safe delivery must persist idempotency records.
+
+Do not expose either demo on a public listener. Messages are data. Labels and items are escaped even if they look like code or addresses. No message can choose an endpoint, stylesheet, callback, filesystem path or command.

@@ -1,0 +1,12 @@
+/ops/
+/LEEME.md
+/NOKA-SPEC.md
+/AGENTS.md
+/target/
+/rust/target/
+/elixir/deps/
+/elixir/_build/
+/artifacts/
+**/erl_crash.dump
+/browser/node_modules/
+/*.cdx.json

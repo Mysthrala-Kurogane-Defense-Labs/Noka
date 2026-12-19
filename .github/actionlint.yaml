@@ -1,0 +1,11 @@
+self-hosted-runner:
+  labels:
+    - linux-x86_64-browser
+    - linux-x86_64-rust
+    - linux-x86_64-elixir
+    - linux-aarch64-rust
+    - linux-aarch64-elixir
+    - macos-aarch64-rust
+    - macos-aarch64-elixir
+    - windows-x86_64-rust
+    - windows-x86_64-elixir

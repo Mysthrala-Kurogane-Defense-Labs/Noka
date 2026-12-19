@@ -1,0 +1,23 @@
+# Components in protocol 1
+
+All components default to ready. Explicit empty, loading and error states replace content with a status message. Ready lists may contain zero rows. The model never supplies markup. Names are taken from the required label unless noted.
+
+| Type | Interaction and accessibility check |
+|---|---|
+| stack | Read children in document order. No focus stop. |
+| grid | Check reading order while columns wrap at 360 px. |
+| tabs | Native disclosure sections named by child ID. Tab to summary, Enter or Space toggles. Multiple sections can remain open. |
+| heading | Level two heading inside the host page. Check headings navigation. |
+| text | Paragraph. Verify punctuation and long translations. |
+| metric | Polite output with adjacent label. Verify updates without focus movement. |
+| input | Wrapped label. Tab, edit, move caret and submit with Enter. |
+| select | Native select. Check arrows and selected option. |
+| checkbox | Native checkbox. Space toggles the checked default. |
+| button | Disabled until a trusted host supplies an action. No automatic dispatch. |
+| table | Single-column rows with caption in source order. |
+| line | Numeric SVG with a captioned data table. SVG is hidden from assistive technology. |
+| bar | Signed heights around zero, same table alternative. |
+| diff | Preformatted lines with heading. Verify literal delimiters. |
+| evidence | Heading and list. Search from the review form and reset with a link. |
+
+The browser suite checks the synthetic review at 360, 768 and 1440 CSS pixels with and without scripts. The catalogue fixture exercises all 15 render paths. Manual screen reader verification and complete per-control interaction coverage remain open.

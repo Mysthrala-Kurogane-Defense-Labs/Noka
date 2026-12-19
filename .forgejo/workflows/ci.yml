@@ -1,0 +1,39 @@
+name: Noka
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [rust, elixir]
+        machine: [linux-x86_64, linux-aarch64, windows-x86_64, macos-aarch64]
+    runs-on: ${{ matrix.machine }}-${{ matrix.stack }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make build IMPL=${{ matrix.stack }} FLAVOR=web
+      - run: make ci IMPL=${{ matrix.stack }} FLAVOR=web
+      - run: make build IMPL=${{ matrix.stack }} PROFILE=release
+      - run: make bench IMPL=${{ matrix.stack }}
+  portable:
+    runs-on: linux-x86_64-rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make build IMPL=rust ARCH=wasm32
+  browser:
+    runs-on: linux-x86_64-browser
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix browser --ignore-scripts
+      - run: make build IMPL=all FLAVOR=web
+      - run: make build IMPL=rust ARCH=wasm32
+      - run: node browser/wasm.mjs
+      - run: sh browser/parity.sh
+      - run: sh browser/smoke.sh
