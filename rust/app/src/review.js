@@ -2,6 +2,9 @@
 const main = document.querySelector("main");
 const edits = new Map();
 const expanded = new Map();
+let retainedFocus;
+document.addEventListener("focusin", () => { retainedFocus = undefined; });
+document.addEventListener("pointerdown", () => { retainedFocus = undefined; });
 function filterEvidence() {
   const query = main.querySelector("input[name=filter]")?.value.toLowerCase() || "";
   for (const row of main.querySelectorAll(".evidence li")) {
@@ -40,15 +43,21 @@ function reconcile(html) {
     Array.from(next.querySelectorAll("section[id]"), node => node.id.slice(2)));
   for (const name of edits.keys()) if (!live.has(name)) edits.delete(name);
   for (const id of expanded.keys()) if (!live.has(id.slice(4))) expanded.delete(id);
-  const owner = active.closest("[id]");
-  const key = owner?.id;
+  if (current.contains(active)) {
+    const key = active.closest("[id]")?.id;
+    retainedFocus = key ? {key, selection} : undefined;
+  }
+  if (retainedFocus && !live.has(retainedFocus.key.replace(/^(n-|tab-)/, ""))) {
+    retainedFocus = undefined;
+  }
+  const restore = retainedFocus;
   current.replaceWith(next);
   filterEvidence();
-  if (key) {
-    const node = document.getElementById(key);
+  if (restore) {
+    const node = document.getElementById(restore.key);
     const field = node?.querySelector("input,select,summary");
     field?.focus({preventScroll:true});
-    if (selection) field?.setSelectionRange(...selection);
+    if (restore.selection) field?.setSelectionRange(...restore.selection);
   } else if (active.matches("button,a")) {
     next.querySelector(":scope > " + active.localName)?.focus({preventScroll:true});
   }

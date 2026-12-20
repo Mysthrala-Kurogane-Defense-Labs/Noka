@@ -42,6 +42,7 @@ try {
   await patch(4,'<form data-live="a b c"><p role="status">loading</p></form>');
   await patch(5,form("after"));
   assert.equal(await field.inputValue(),"draft");
+  assert.deepEqual(await field.evaluate(el => [el===document.activeElement,el.selectionStart,el.selectionEnd,el.selectionDirection]),[true,1,4,"backward"]);
   assert(await page.locator("details").evaluate(el=>el.open));
   await patch(6,'<form data-live="other"></form>');
   assert.equal(await page.evaluate(()=>edits.size+expanded.size),0);

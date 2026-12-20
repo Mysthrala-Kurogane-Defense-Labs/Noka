@@ -46,6 +46,7 @@ async fn receive(
 ) -> StatusCode {
     if headers.get("origin").and_then(|x| x.to_str().ok()) != Some(origin.as_str())
         || headers.get_all("origin").iter().count() != 1
+        || headers.get_all("authorization").iter().count() > 1
         || headers.get_all("content-type").iter().count() != 1
         || headers
             .get("content-type")

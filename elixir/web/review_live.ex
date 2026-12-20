@@ -69,7 +69,7 @@ defmodule Noka.ReviewLive do
 
   def render(assigns) do
     ~H"""
-    <main data-rev={@model.rev}>
+    <main data-rev={@model.rev} data-live={Enum.join(Map.keys(@model.live), " ")}>
       <h1>Noka · synthetic review</h1>
       <form method="get" phx-change="filter" id="review">
         <Noka.Tree.render node={@model.root} model={@model} query={@filter} />

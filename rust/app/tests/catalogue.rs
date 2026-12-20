@@ -55,6 +55,24 @@ fn grant() {
         input: "read".into(),
     };
     let mut gate = Gate::default();
+    let mut premature = event.clone();
+    premature.revision = 0;
+    assert_eq!(gate.consume(Some(&grant), premature, 0, true), Err("E_REV"));
+    for field in 0..7 {
+        let mut other = event.clone();
+        let scoped = &mut other.scope;
+        let key = match field {
+            0 => &mut scoped.principal,
+            1 => &mut scoped.session,
+            2 => &mut scoped.tenant,
+            3 => &mut scoped.view,
+            4 => &mut scoped.object,
+            5 => &mut scoped.permission,
+            _ => &mut scoped.action,
+        };
+        key.push_str("_other");
+        assert_eq!(gate.consume(Some(&grant), other, 3, true), Err("E_DENIED"));
+    }
     assert_eq!(
         gate.consume(Some(&grant), event.clone(), 3, false),
         Err("E_DENIED")

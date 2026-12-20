@@ -67,7 +67,7 @@ impl Gate {
                 Err("E_DENIED")
             };
         }
-        if event.revision != current {
+        if !(1..=crate::MAX).contains(&current) || event.revision != current {
             return Err("E_REV");
         }
         if self.used.len() >= 8192 {

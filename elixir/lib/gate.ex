@@ -24,7 +24,8 @@ defmodule Noka.Gate do
          confirmed,
          check
        ) do
-    allowed = Enum.all?(@scope, &(is_binary(scope[&1]) and scope[&1] != ""))
+    allowed =
+      String.valid?(input) and Enum.all?(@scope, &(is_binary(scope[&1]) and scope[&1] != ""))
 
     cond do
       not allowed or not Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, id) -> {:error, "E_DENIED"}
@@ -35,11 +36,20 @@ defmodule Noka.Gate do
 
   defp reserve(used, %{"id" => id, "rev" => rev} = event, current) do
     cond do
-      used[id] === event -> {:retry, used}
-      Map.has_key?(used, id) -> {:error, "E_DENIED"}
-      rev != current -> {:error, "E_REV"}
-      map_size(used) >= 8192 -> {:error, "E_LIMIT"}
-      true -> {:dispatch, Map.put(used, id, event)}
+      used[id] === event ->
+        {:retry, used}
+
+      Map.has_key?(used, id) ->
+        {:error, "E_DENIED"}
+
+      not is_integer(current) or current not in 1..9_007_199_254_740_991 or rev !== current ->
+        {:error, "E_REV"}
+
+      map_size(used) >= 8192 ->
+        {:error, "E_LIMIT"}
+
+      true ->
+        {:dispatch, Map.put(used, id, event)}
     end
   end
 end

@@ -69,3 +69,46 @@ async fn origin_auth_retry() {
     assert_eq!(request(h).await, StatusCode::NO_CONTENT);
     assert_eq!(host.calls.load(Ordering::SeqCst), 1);
 }
+#[tokio::test]
+async fn reject_ambiguous_headers_and_conflicting_retries() {
+    let host = Arc::new(TestHost::default());
+    let mut headers = HeaderMap::new();
+    let origin = "https://example.invalid";
+    headers.insert("origin", origin.parse().unwrap());
+    headers.insert("content-type", "application/json".parse().unwrap());
+    headers.insert("authorization", "synthetic".parse().unwrap());
+    let request =
+        |h, body: String| receive(State((host.clone(), origin.into())), h, Bytes::from(body));
+    let body = r#"{"id":"once","rev":3,"object":"count","action":"inspect","input":"read"}"#;
+    for key in ["origin", "authorization", "content-type"] {
+        let mut h = headers.clone();
+        h.append(key, "other".parse().unwrap());
+        assert_eq!(request(h, body.into()).await, StatusCode::FORBIDDEN);
+    }
+    for (field, other) in [
+        ("count", "other"),
+        ("inspect", "write"),
+        ("read", "invalid"),
+    ] {
+        assert_eq!(
+            request(headers.clone(), body.replace(field, other)).await,
+            StatusCode::FORBIDDEN
+        );
+    }
+    let stale = body.replace(":3", ":2");
+    assert_eq!(
+        request(headers.clone(), stale.clone()).await,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        request(headers.clone(), body.replace(":3", ":3,\"rev\":3")).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(host.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        request(headers.clone(), body.into()).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(request(headers, stale).await, StatusCode::FORBIDDEN);
+    assert_eq!(host.calls.load(Ordering::SeqCst), 1);
+}
