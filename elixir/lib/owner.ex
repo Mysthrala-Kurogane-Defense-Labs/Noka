@@ -11,35 +11,53 @@ defmodule Noka.Owner do
       used: %{}
     }
 
-    {:ok, state, state.idle}
+    if valid_binding?(state.binding) and is_integer(state.idle) and state.idle in 1..4_294_967_295 do
+      {:ok, state, state.idle}
+    else
+      {:stop, "E_DENIED"}
+    end
   end
 
-  def handle_call(
-        {%{"view" => view} = binding, {:frame, %{"view" => view} = m, recovery}},
-        _,
-        %{binding: binding} = s
-      ) do
+  defp valid_binding?(binding) do
+    is_map(binding) and
+      Enum.all?(~w(session tenant principal view), fn key ->
+        is_binary(binding[key]) and byte_size(binding[key]) in 1..256
+      end) and Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, binding["view"])
+  end
+
+  def handle_call(request, from, s) do
+    case Process.info(self(), :message_queue_len) do
+      {:message_queue_len, n} when n >= 128 -> {:stop, :normal, {:error, "E_LIMIT"}, s}
+      _ -> process(request, from, s)
+    end
+  end
+
+  defp process(
+         {%{"view" => view} = binding, {:frame, %{"view" => view} = m, recovery}},
+         _,
+         %{binding: binding} = s
+       ) do
     case Noka.reduce(s.model, m, recovery) do
       {:ok, n} -> {:reply, {:ok, n.rev}, %{s | model: n}, s.idle}
       error -> {:reply, error, s, s.idle}
     end
   end
 
-  def handle_call(
-        {%{"session" => session, "tenant" => tenant, "principal" => principal, "view" => view} =
-           binding,
-         {:event,
-          %{
-            scope: %{
-              "session" => session,
-              "tenant" => tenant,
-              "principal" => principal,
-              "view" => view
-            }
-          } = grant, event, confirmed}},
-        _,
-        %{binding: binding} = s
-      ) do
+  defp process(
+         {%{"session" => session, "tenant" => tenant, "principal" => principal, "view" => view} =
+            binding,
+          {:event,
+           %{
+             scope: %{
+               "session" => session,
+               "tenant" => tenant,
+               "principal" => principal,
+               "view" => view
+             }
+           } = grant, event, confirmed}},
+         _,
+         %{binding: binding} = s
+       ) do
     case Noka.Gate.consume(s.used, grant, event, s.model.rev, confirmed) do
       {:dispatch, used} -> {:reply, :dispatch, %{s | used: used}, s.idle}
       {:retry, _} -> {:reply, :retry, s, s.idle}
@@ -47,6 +65,6 @@ defmodule Noka.Owner do
     end
   end
 
-  def handle_call(_, _, s), do: {:reply, {:error, "E_DENIED"}, s, s.idle}
+  defp process(_, _, s), do: {:reply, {:error, "E_DENIED"}, s, s.idle}
   def handle_info(:timeout, s), do: {:stop, :normal, s}
 end

@@ -22,7 +22,7 @@ defmodule Noka do
     ensure(is_integer(m["rev"]), @schema)
     keys(m, ~w(v view op rev) ++ (Map.get(@fields, m["op"]) || throw(@schema)))
     snapshot = m["op"] == "snapshot"
-    ensure((not snapshot or recovery) and s.view in [nil, m["view"]], "E_DENIED")
+    ensure((not snapshot or recovery === true) and s.view in [nil, m["view"]], "E_DENIED")
     if s.last === m, do: {:ok, s}, else: commit(s, m, snapshot)
   catch
     code -> {:error, code}
@@ -167,10 +167,12 @@ defmodule Noka do
 
   defp keys(m, ks), do: ensure(Enum.sort(Map.keys(m)) == Enum.sort(ks), @schema)
 
-  def interact(s, k, attrs) when is_map_key(s.live, k) do
+  def interact(s, k, attrs) when is_map_key(s.live, k) and is_map(attrs) do
     local = Map.take(attrs, [:focus, :selection, :dirty, :filter, :expanded, :pending])
     %{s | local: Map.update(s.local, k, local, &Map.merge(&1, local))}
   end
+
+  def interact(s, _, _), do: s
 
   def acknowledge(s, k, event) when is_binary(event) do
     if get_in(s.local, [k, :pending]) == event, do: reset(s, k), else: s

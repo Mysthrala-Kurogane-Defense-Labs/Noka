@@ -9,7 +9,8 @@ defmodule Noka.Gate do
         confirmed
       )
       when is_map(scope) and is_binary(id) and is_binary(input) and byte_size(input) <= 1024 and
-             is_integer(rev) and map_size(event) == 4 do
+             is_integer(rev) and map_size(event) == 4 and is_boolean(confirmed) and
+             is_boolean(sensitive) and is_function(check, 1) do
     authorize(used, event, current, sensitive, confirmed, check)
   end
 
@@ -27,7 +28,7 @@ defmodule Noka.Gate do
 
     cond do
       not allowed or not Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, id) -> {:error, "E_DENIED"}
-      (sensitive and not confirmed) or not check.(input) -> {:error, "E_DENIED"}
+      (sensitive and not confirmed) or check.(input) !== true -> {:error, "E_DENIED"}
       true -> reserve(used, event, current)
     end
   end

@@ -1,7 +1,79 @@
-:root{color-scheme:light dark;--paper:#f6f7f3;--ink:#152f32;--accent:#006759;--gap:1rem}
-@media(prefers-color-scheme:dark){:root{--paper:#102427;--ink:#edf6f1;--accent:#75e0bd}}
-body{background:var(--paper);color:var(--ink);font:1rem/1.6 system-ui;margin:auto;max-width:70rem;padding:var(--gap);overflow-wrap:anywhere}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:var(--gap)}
-section,details,figure{margin:1rem 0;padding:1rem;border:1px solid currentColor;border-radius:.5rem;min-width:0}
-svg{width:100%;color:var(--accent)}input,select,button{font:inherit;max-width:100%;box-sizing:border-box}table{width:100%;table-layout:fixed}td{border-bottom:1px solid}a{color:var(--accent)}:focus-visible{outline:3px solid var(--accent)}
-@media(prefers-reduced-motion:reduce){*{transition:none;animation:none}}
+:root {
+  color-scheme: light dark;
+  --paper: #f1f5f6;
+  --surface: #fff;
+  --ink: #152f32;
+  --accent: #006759;
+  --edge: #c6d6d7;
+  --gap: 1rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e2025;
+    --surface: #162e34;
+    --ink: #edf6f1;
+    --accent: #75e0bd;
+    --edge: #37565d;
+  }
+}
+* { box-sizing: border-box }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.55 system-ui, sans-serif;
+  margin: auto;
+  max-width: 70rem;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  overflow-wrap: anywhere;
+}
+h1 { font-size: 1rem; color: var(--accent); margin: 0 0 1.5rem }
+h2 { font-size: clamp(1.35rem, 3vw, 2rem); letter-spacing: -.025em }
+h2, h3, figure, p, ul { margin: 0 }
+.grid, .stack, .tabs { display: grid; gap: var(--gap) }
+.grid { grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)) }
+section, details, figure { min-width: 0 }
+section:not(.grid,.stack,.tabs), details {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: .8rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+details > section:not(.grid,.stack,.tabs) { border: 0; padding: 1rem 0 0 }
+summary, button:enabled { cursor: pointer }
+summary, caption, label, strong { font-weight: 600 }
+input, select, button {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  max-width: 100%;
+  border: 1px solid var(--accent);
+  border-radius: .45rem;
+  padding: .5rem .85rem;
+}
+input:not([type=checkbox]) { width: min(100%, 24rem) }
+button:enabled { background: var(--accent); color: var(--paper) }
+button:disabled { border-color: var(--edge) }
+a, svg, output { color: var(--accent) }
+form > button, form > a { margin: 1rem 1rem 0 0 }
+.metric { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap }
+output { font-size: 2rem; font-weight: 700 }
+.evidence ul { list-style: none; padding: 0; margin-top: .75rem }
+.evidence li, td { padding: .7rem 0; border-top: 1px solid var(--edge) }
+.evidence li::before { content: "•"; color: var(--accent); margin-right: .65rem }
+svg { display: block; width: 100%; max-height: 12rem }
+table { width: 100%; table-layout: fixed; border-collapse: collapse }
+caption { text-align: left; padding-bottom: .5rem }
+pre { white-space: pre-wrap }
+main[data-rev] .input label { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap }
+main[data-rev] .text { color: var(--accent) }
+@media (min-width: 48rem) {
+  main[data-rev] form > .stack { grid-template-columns: 1fr 1fr }
+  main[data-rev] .heading, main[data-rev] .text { grid-column: 1 / -1 }
+  main[data-rev] .input { grid-column: 1; grid-row: 2 }
+  main[data-rev] .metric { grid-column: 2; grid-row: 2 }
+  main[data-rev] .input input { flex: 1; min-width: 8rem }
+}
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none; animation: none }
+}

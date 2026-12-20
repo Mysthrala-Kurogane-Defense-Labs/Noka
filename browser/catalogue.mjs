@@ -28,7 +28,14 @@ await select.focus();await page.keyboard.press("ArrowUp");assert.equal(await sel
 const field=page.getByRole("textbox");await field.focus();await page.keyboard.press("End");await page.keyboard.type("x");assert((await field.inputValue()).endsWith("x"));
 assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 await page.addScriptTag({path:axePath});
-await inspect(page);
+for(const width of [360,768,1440]){
+ await page.setViewportSize({width,height:800});
+ for(const colorScheme of ["dark","light"]){
+  await page.emulateMedia({colorScheme,reducedMotion:"reduce"});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await inspect(page);
+ }
+}
 console.log(stack,"catalogue interaction passed");
 await page.close();
 }

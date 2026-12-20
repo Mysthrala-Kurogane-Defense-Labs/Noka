@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 mkdir -p artifacts
+cmp design/tokens.css elixir/priv/static/tokens.css
 (cd rust && cargo build --locked --features web)
 (cd elixir && NOKA_WEB=1 mix compile --warnings-as-errors)
 rust/target/debug/noka html < fixtures/catalogue.ndjson > artifacts/rust.html

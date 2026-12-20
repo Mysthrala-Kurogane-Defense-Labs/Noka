@@ -16,7 +16,7 @@ cargo run --locked -p noka -- html < ../fixtures/catalogue.ndjson
 cargo run --locked -p noka --features web -- serve
 ~~~
 
-Open http://127.0.0.1:4141/ and type pump. The count changes after two seconds. A source note follows. SSE only carries the synthetic model. To embed, feed bytes to noka::Stream and send each complete frame to noka_core::Session::apply. Keep one session per authorized identity and view. The core has no third-party dependencies.
+Open http://127.0.0.1:4141/ and type pump. The count changes after two seconds. A source note follows. SSE carries escaped form snapshots rendered from the synthetic model. To embed, feed bytes to noka::Stream and send each complete frame to noka_core::Session::apply. Keep one session per authorized identity and view. The core has no third-party dependencies.
 
 ## Elixir
 

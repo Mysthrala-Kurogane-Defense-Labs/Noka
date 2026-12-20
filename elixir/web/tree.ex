@@ -33,7 +33,11 @@ defmodule Noka.Tree do
     n = assigns.node
     id = n["id"]
     local = Map.get(assigns.model.local, id, %{})
-    default = if id == "filter" and n["type"] == "input", do: assigns.query, else: n["value"]
+
+    default =
+      if id == "filter" and n["type"] == "input" and assigns.query != "",
+        do: assigns.query,
+        else: n["value"]
 
     assigns =
       assign(assigns,

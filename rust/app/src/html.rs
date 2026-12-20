@@ -91,10 +91,9 @@ fn node(n: &Map, s: &Session, query: &str) -> String {
                         if let Value::Object(child) = c {
                             let inner = node(child, s, query);
                             Some(if kind == "tabs" {
-                                format!(
-                                    "<details id='tab-{0}'><summary>{0}</summary>{inner}</details>",
-                                    text(&child["id"])
-                                )
+                                let key = text(&child["id"]);
+                                let open = if s.state(id).is_some_and(|l| l.expanded.contains(&key)) { " open" } else { "" };
+                                format!("<details id='tab-{key}'{open}><summary>{key}</summary>{inner}</details>")
                             } else {
                                 inner
                             })
@@ -123,6 +122,11 @@ fn node(n: &Map, s: &Session, query: &str) -> String {
             ),
             "button" => format!("<button disabled>{label}</button>"),
             "select" => {
+                let extra = if xs.iter().any(|x| text(x) == value) {
+                    String::new()
+                } else {
+                    format!("<option selected>{value}</option>")
+                };
                 let options = xs
                     .iter()
                     .map(|x| {
@@ -134,7 +138,7 @@ fn node(n: &Map, s: &Session, query: &str) -> String {
                     })
                     .collect::<Vec<_>>()
                     .concat();
-                format!("<label>{label}<select name='{id}'>{options}</select></label>")
+                format!("<label>{label}<select name='{id}'>{extra}{options}</select></label>")
             }
             "table" => table(&label, xs),
             "line" | "bar" => chart(kind, &label, xs),
@@ -160,6 +164,13 @@ pub fn render(s: &Session, query: &str) -> String {
     if s.rev() == 0 {
         return String::new();
     }
+    let query = s
+        .state("filter")
+        .and_then(|l| l.dirty.as_deref())
+        .unwrap_or(query);
     let body = node(s.root(), s, query);
-    format!("<form method='get'>{body}<button>Apply</button> <a href='/'>Reset</a></form>")
+    let live = s.live_ids().collect::<Vec<_>>().join(" ");
+    format!(
+        "<form method='get' data-live='{live}'>{body}<button>Apply</button> <a href='/'>Reset</a></form>"
+    )
 }

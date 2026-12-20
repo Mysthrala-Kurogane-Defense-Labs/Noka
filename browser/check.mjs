@@ -15,6 +15,8 @@ async function check(port,width,js) {
  });
  const denied = await page.request.get(base,{headers:{Origin:"https://example.invalid"}});
  assert.equal(denied.status(),403);
+ const deniedWrite = await page.request.post(base+"/event",{headers:{Origin:"https://example.invalid"},data:{}});
+ assert([403,404,405].includes(deniedWrite.status()));
  if(js)await page.addInitScript({path:axePath});
  await page.goto(base);
  const input=page.getByRole("textbox",{name:"Filter evidence"});

@@ -50,7 +50,7 @@ pub enum Change {
     Append(String, Map),
     Set(String, Map),
     Remove(String),
-    Snapshot(Map, BTreeSet<String>),
+    Snapshot(Map, Vec<String>),
 }
 /// Parse a decoded message.
 /// # Errors
@@ -75,11 +75,14 @@ pub fn parse(m: &Map) -> Result<Frame> {
             let Value::List(ids) = get("retired")? else {
                 return Err(BAD);
             };
-            let mut retired = BTreeSet::new();
+            let mut retired = Vec::new();
+            let mut seen = BTreeSet::new();
             for id in ids {
-                if !retired.insert(identifier(Some(id))?.to_owned()) {
+                let key = identifier(Some(id))?;
+                if !seen.insert(key) {
                     return Err(ID);
                 }
+                retired.push(key.to_owned());
             }
             Change::Snapshot(node("root")?, retired)
         }
@@ -248,6 +251,9 @@ impl Session {
             .contains_key(id)
             .then(|| self.local.entry(id.into()).or_default())
     }
+    pub fn live_ids(&self) -> impl Iterator<Item = &str> {
+        self.live.keys().map(String::as_str)
+    }
     #[must_use]
     pub fn state(&self, id: &str) -> Option<&Local> {
         self.local.get(id)
@@ -273,15 +279,22 @@ impl Session {
         let root = match &f.change {
             Change::Init(root) if self.last.is_none() => root.clone(),
             Change::Snapshot(root, old) => {
-                if !old.is_superset(&retired) || old.iter().any(|s| !valid(s)) {
+                let ids: BTreeSet<_> = old.iter().cloned().collect();
+                if ids.len() != old.len()
+                    || !ids.is_superset(&retired)
+                    || old.iter().any(|s| !valid(s))
+                {
                     return Err(ID);
                 }
-                retired.clone_from(old);
+                retired = ids;
                 root.clone()
             }
             Change::Append(id, _) | Change::Remove(id) | Change::Set(id, _)
                 if self.last.is_some() =>
             {
+                if !valid(id) {
+                    return Err(ID);
+                }
                 let mut root = self.root.clone();
                 if !edit(&mut root, id, &f.change)? {
                     return Err("E_PARENT");
@@ -311,6 +324,9 @@ impl Session {
             return Err(LIMIT);
         }
         self.local.retain(|k, _| live.contains_key(k));
+        for local in self.local.values_mut() {
+            local.expanded.retain(|child| live.contains_key(child));
+        }
         self.root = root;
         self.live = live;
         self.retired = retired;

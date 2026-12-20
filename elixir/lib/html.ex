@@ -3,6 +3,12 @@ defmodule Noka.HTML do
   def render(%{root: nil}, _), do: ""
 
   def render(s, q) do
+    q =
+      case get_in(s.local, ["filter", :dirty]) do
+        text when is_binary(text) -> text
+        _ -> q
+      end
+
     [
       "<form method='get'>",
       node(s.root, s, q),
@@ -35,7 +41,15 @@ defmodule Noka.HTML do
     do:
       for(
         c <- n["children"],
-        do: ["<details><summary>", c["id"], "</summary>", node(c, s, q), "</details>"]
+        do: [
+          "<details",
+          attr(get_in(s.local, [c["id"], :expanded]) == true, "open"),
+          "><summary>",
+          c["id"],
+          "</summary>",
+          node(c, s, q),
+          "</details>"
+        ]
       )
 
   defp content(t, n, s, q) when t in ["stack", "grid"],
@@ -43,8 +57,8 @@ defmodule Noka.HTML do
 
   defp content(t, n, s, q) do
     id = n["id"]
-    value = Map.get(Map.get(s.local, id, %{}), :dirty, n["value"])
-    v = if id == "filter" and q != "", do: q, else: value
+    default = if id == "filter" and t == "input" and q != "", do: q, else: n["value"]
+    v = Map.get(Map.get(s.local, id, %{}), :dirty, default)
     control(t, id, esc(n["label"]), esc(v), n["items"], q)
   end
 
@@ -70,8 +84,9 @@ defmodule Noka.HTML do
     ]
 
   defp control("select", id, l, v, xs, _) do
+    extra = if Enum.any?(xs, &(esc(&1) == v)), do: [], else: ["<option selected>", v, "</option>"]
     opts = for x <- xs, do: ["<option", attr(esc(x) == v, "selected"), ">", esc(x), "</option>"]
-    ["<label>", l, "<select name='", id, "'>", opts, "</select></label>"]
+    ["<label>", l, "<select name='", id, "'>", extra, opts, "</select></label>"]
   end
 
   defp control("diff", _, l, _, xs, _),

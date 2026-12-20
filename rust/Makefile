@@ -30,6 +30,9 @@ export RUSTFLAGS := -Funsafe-code -Dwarnings
 opts := --locked --target $(target) $(flags) $(if $(filter release,$(PROFILE)),--release,)
 build:
 	cargo build $(opts)
+ifeq ($(PROFILE)-$(target),release-$(host))
+	$(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),target)/$(target)/release/noka$(if $(filter windows,$(system)),.exe,) < ../fixtures/review.ndjson
+endif
 dev:
 	cargo run $(opts) --features web -- serve
 fmt:

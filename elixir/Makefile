@@ -22,7 +22,7 @@ else
 endif
 release:
 	mix release --overwrite
-	$(MIX_BUILD_ROOT)/prod/rel/noka/bin/noka$(if $(filter windows,$(system)),.bat,) eval "IO.inspect(Noka.Wire.finish(struct(Noka.Wire)))"
+	$(MIX_BUILD_ROOT)/prod/rel/noka/bin/noka$(if $(filter windows,$(system)),.bat,) eval "IO.inspect(:ok = Noka.Wire.finish(struct(Noka.Wire)))"
 dev: export NOKA_WEB=1
 dev:
 	mix deps.get --check-locked

@@ -1,6 +1,7 @@
 "use strict";
 const main = document.querySelector("main");
 const edits = new Map();
+const expanded = new Map();
 function filterEvidence() {
   const query = main.querySelector("input[name=filter]")?.value.toLowerCase() || "";
   for (const row of main.querySelectorAll(".evidence li")) {
@@ -20,8 +21,9 @@ function reconcile(html) {
   const active = document.activeElement;
   const selection = active.selectionStart == null ? null :
     [active.selectionStart, active.selectionEnd, active.selectionDirection];
+  for (const tab of current.querySelectorAll("details")) expanded.set(tab.id, tab.open);
   for (const tab of next.querySelectorAll("details")) {
-    tab.open = document.getElementById(tab.id)?.open || false;
+    if (expanded.has(tab.id)) tab.open = expanded.get(tab.id);
   }
   for (const field of next.querySelectorAll("input,select")) {
     if (!edits.has(field.name)) continue;
@@ -34,9 +36,10 @@ function reconcile(html) {
       field.value = value;
     }
   }
-  for (const name of edits.keys()) {
-    if (!next.querySelector("#n-" + name)) edits.delete(name);
-  }
+  const live = new Set(Element.prototype.getAttribute.call(next, "data-live")?.split(" ") ??
+    Array.from(next.querySelectorAll("section[id]"), node => node.id.slice(2)));
+  for (const name of edits.keys()) if (!live.has(name)) edits.delete(name);
+  for (const id of expanded.keys()) if (!live.has(id.slice(4))) expanded.delete(id);
   const owner = active.closest("[id]");
   const key = owner?.id;
   current.replaceWith(next);

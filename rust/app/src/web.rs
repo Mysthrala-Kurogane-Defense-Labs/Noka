@@ -12,7 +12,10 @@ use std::{collections::BTreeMap, convert::Infallible, time::Duration};
 const DATA: &str = include_str!("../../../examples/review.ndjson");
 async fn guard(req: Request, next: Next) -> Response {
     let headers = req.headers();
-    if headers.get("host").and_then(|v| v.to_str().ok()) != Some("127.0.0.1:4141")
+    if headers.get_all("host").iter().count() != 1
+        || headers.get_all("origin").iter().count() > 1
+        || headers.get_all("sec-fetch-site").iter().count() > 1
+        || headers.get("host").and_then(|v| v.to_str().ok()) != Some("127.0.0.1:4141")
         || headers
             .get("origin")
             .is_some_and(|v| v != "http://127.0.0.1:4141")
