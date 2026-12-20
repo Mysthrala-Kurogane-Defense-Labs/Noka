@@ -92,7 +92,7 @@ fn node(n: &Map, s: &Session, query: &str) -> String {
                             let inner = node(child, s, query);
                             Some(if kind == "tabs" {
                                 format!(
-                                    "<details><summary>{}</summary>{inner}</details>",
+                                    "<details id='tab-{0}'><summary>{0}</summary>{inner}</details>",
                                     text(&child["id"])
                                 )
                             } else {
@@ -143,7 +143,11 @@ fn node(n: &Map, s: &Session, query: &str) -> String {
                 xs.iter().map(text).collect::<Vec<_>>().join("\n")
             ),
             "evidence" => {
-                let rows=xs.iter().filter(|x|matches!(x,Value::Text(a) if a.to_lowercase().contains(&query.to_lowercase()))).map(|x|format!("<li>{}</li>",text(x))).collect::<Vec<_>>().concat();
+                let needle = query.to_lowercase();
+                let rows = xs.iter().map(|x| {
+                    let hidden = if matches!(x,Value::Text(a) if a.to_lowercase().contains(&needle)) { "" } else { " hidden" };
+                    format!("<li{hidden}>{}</li>",text(x))
+                }).collect::<Vec<_>>().concat();
                 format!("<h3>{label}</h3><ul>{rows}</ul>")
             }
             _ => String::new(),

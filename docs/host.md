@@ -13,3 +13,9 @@ Elixir hosts start Noka.Owner under a DynamicSupervisor with max_children, a fin
 Do not expose either demo on a public listener. Messages are data. Labels and items are escaped even if they look like code or addresses. No message can choose an endpoint, stylesheet, callback, filesystem path or command.
 
 Use noka_core::pool::Pool with a monotonic seconds clock. Open only after authentication, resume with the complete identity, and revoke on logout. Call expire during idle maintenance. Noka.Sessions supplies the bounded OTP supervisor with open and close operations. Its default capacity is 128 owners.
+
+## Read-only browser updates
+
+The review uses the input named `filter` to search evidence. Submitting the GET form renders the final revision on both servers. Rust sends JSON-encoded, server-rendered forms over same-origin SSE. Only the trusted renderer produces markup. Never substitute user-provided HTML. The browser restores local edits, disclosure state and text selection by stable ID. A reconnect uses Last-Event-ID and a completed stream returns HTTP 204. This presentation stream is separate from the protocol 1 NDJSON input.
+
+In HEEx use `<Noka.Tree.render node={@model.root} model={@model} query={@filter} />` inside a form with a stable ID. Pass only a validated model. LiveView handles escaping and diffs. The synthetic review can replay its fixed stream up to a bounded reconnect revision. A real host must authenticate before selecting a session or resuming its stream.

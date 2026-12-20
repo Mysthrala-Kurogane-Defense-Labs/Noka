@@ -23,7 +23,7 @@ defmodule Noka do
     keys(m, ~w(v view op rev) ++ (Map.get(@fields, m["op"]) || throw(@schema)))
     snapshot = m["op"] == "snapshot"
     ensure((not snapshot or recovery) and s.view in [nil, m["view"]], "E_DENIED")
-    if s.last == m, do: {:ok, s}, else: commit(s, m, snapshot)
+    if s.last === m, do: {:ok, s}, else: commit(s, m, snapshot)
   catch
     code -> {:error, code}
   end
@@ -176,5 +176,8 @@ defmodule Noka do
     if get_in(s.local, [k, :pending]) == event, do: reset(s, k), else: s
   end
 
-  def reset(s, k), do: %{s | local: Map.update!(s.local, k, &Map.drop(&1, [:dirty, :pending]))}
+  def reset(s, k) when is_map_key(s.local, k),
+    do: %{s | local: Map.update!(s.local, k, &Map.drop(&1, [:dirty, :pending]))}
+
+  def reset(s, _), do: s
 end

@@ -15,11 +15,16 @@ defmodule Noka.Wire do
     end
   end
 
-  defp buffer(s, b) when byte_size(s.buf) + byte_size(b) > 65_536, do: %{s | overflow: true}
+  defp buffer(s, b) when byte_size(s.buf) + byte_size(b) == 65_537 and b != "" do
+    if :binary.last(b) == 13, do: %{s | buf: s.buf <> b}, else: %{s | overflow: true}
+  end
+
+  defp buffer(s, b) when byte_size(s.buf) + byte_size(b) > 65_537, do: %{s | overflow: true}
   defp buffer(s, b), do: %{s | buf: s.buf <> b}
   def finish(%{overflow: true}), do: {:error, "E_LIMIT"}
   def finish(%{buf: ""}), do: :ok
   def finish(_), do: {:error, "E_FRAME"}
+  def decode(<<line::binary-size(65_536), 13>>), do: decode(line)
   def decode(bytes) when byte_size(bytes) > 65_536, do: {:error, "E_LIMIT"}
 
   def decode(bytes) do

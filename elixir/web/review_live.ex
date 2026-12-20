@@ -7,9 +7,25 @@ defmodule Noka.ReviewLive do
             {:ok, m} = Noka.Wire.decode(String.trim_trailing(line))
             m
           end)
-  def mount(_, _, socket) do
-    {:ok, s} = Noka.reduce(%Noka{}, hd(@frames))
-    if connected?(socket), do: Process.send_after(self(), :advance, 2000)
+  def mount(params, _, socket) do
+    resume = connected?(socket) && get_connect_params(socket)["rev"]
+
+    count =
+      cond do
+        Map.has_key?(params, "filter") -> length(@frames)
+        is_integer(resume) and resume in 1..length(@frames) -> resume
+        true -> 1
+      end
+
+    s =
+      Enum.reduce(Enum.take(@frames, count), %Noka{}, fn frame, state ->
+        {:ok, next} = Noka.reduce(state, frame)
+        next
+      end)
+
+    if connected?(socket) and count < length(@frames),
+      do: Process.send_after(self(), :advance, 2000)
+
     {:ok, assign(socket, model: s, filter: "")}
   end
 
@@ -26,42 +42,40 @@ defmodule Noka.ReviewLive do
     {:noreply, assign(socket, :model, next)}
   end
 
-  def handle_event("filter", %{"filter" => q}, socket) when is_binary(q) and byte_size(q) <= 1024,
-    do: {:noreply, assign(socket, :filter, q)}
+  def handle_event("filter", %{"_target" => [id]} = params, socket) do
+    model = socket.assigns.model
+    value = params[id]
+
+    next =
+      case model.live[id] do
+        {"checkbox", _} ->
+          Noka.interact(model, id, %{dirty: value == "on"})
+
+        {type, _}
+        when type in ["input", "select"] and is_binary(value) and byte_size(value) <= 1024 ->
+          Noka.interact(model, id, %{dirty: value})
+
+        _ ->
+          model
+      end
+
+    {:noreply, assign(socket, model: next, filter: query(params))}
+  end
+
+  def handle_event("filter", params, socket) when is_map(params),
+    do: {:noreply, assign(socket, :filter, query(params))}
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
   def render(assigns) do
-    [title, field, count, records, trend | notes] = assigns.model.root["children"]
-
-    assigns =
-      assign(assigns,
-        title: title,
-        field: field,
-        count: count,
-        records: records,
-        trend: trend,
-        notes: notes
-      )
-
     ~H"""
-    <main>
-    <h1>{@title["label"]}</h1>
-    <form method="get" phx-change="filter">
-    <label>{@field["label"]}<input id="filter" name="filter" value={@filter} maxlength="1024"/></label>
-    <button>Apply</button><a href="?filter=">Reset</a>
-    </form>
-    <output aria-live="polite">{@count["label"]} {@count["value"]}</output>
-    <h2>{@records["label"]}</h2>
-    <ul><li :for={item <- @records["items"]} :if={String.contains?(String.downcase(item),String.downcase(@filter))}>{item}</li></ul>
-    <figure><svg viewBox="0 0 500 200" aria-hidden="true"><polyline fill="none" stroke="currentColor" points={points(@trend["items"])}/></svg>
-    <table><caption>{@trend["label"]}</caption><tbody><tr :for={v <- @trend["items"]}><td>{v}</td></tr></tbody></table></figure>
-    <p :for={note <- @notes}>{note["label"]}</p>
+    <main data-rev={@model.rev}>
+      <h1>Noka · synthetic review</h1>
+      <form method="get" phx-change="filter" id="review">
+        <Noka.Tree.render node={@model.root} model={@model} query={@filter} />
+        <button>Apply</button> <a href="/">Reset</a>
+      </form>
     </main>
     """
   end
-
-  defp points(xs),
-    do:
-      Enum.with_index(xs) |> Enum.map_join(" ", fn {y, i} -> "#{10 + 100 * i},#{190 - 3 * y}" end)
 end

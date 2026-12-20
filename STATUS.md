@@ -17,3 +17,7 @@ Run make build, make ci and make bench with IMPL=rust or IMPL=elixir and FLAVOR=
 ## Evidence boundaries
 
 The automated accessibility checks include axe, keyboard interaction, focus retention and semantic tables. No manual screen reader review is implied. Host integrations remain responsible for authentication, policy and durable external effects. Distribution requires independent history review, matching protected main and stable tag objects and verification of the public destination. No make target publishes code or packages.
+
+## Maintenance after 1.0.0
+
+The published tag predates the recursive live catalogue, SSE resume and the CRLF boundary regression tests. Run the web tests in each stack and the browser smoke suite above to check these changes. The extra stream test exercises stale revisions, nested fields, disclosures and backward selection. Fresh exact-commit CI and distribution verification remain required for a patch release.

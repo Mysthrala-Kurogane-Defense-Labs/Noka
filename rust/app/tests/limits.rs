@@ -44,3 +44,23 @@ fn partial() {
     assert_eq!(count, 1);
     assert_eq!(stream.finish(), Err("E_FRAME"));
 }
+#[test]
+fn full_crlf_record_and_negative_zero() {
+    let line = r#"{"v":1,"view":"test","rev":1,"op":"init","root":{"id":"m","type":"metric","label":"-0","value":-0}}"#;
+    let expected = decode(line.replace(":-0", ":0").as_bytes()).unwrap();
+    let mut stream = Stream::default();
+    stream.feed(
+        format!("{line}{}\r", " ".repeat(65536 - line.len())).as_bytes(),
+        |_| panic!(),
+    );
+    let mut frames = vec![];
+    stream.feed(b"\n", |f| frames.push(f));
+    assert_eq!(frames, [Ok(expected)]);
+    assert_eq!(stream.finish(), Ok(()));
+    for invalid in ["-0.0", "-0e1", "--0", "1-0"] {
+        assert_eq!(
+            decode(line.replace(":-0", &format!(":{invalid}")).as_bytes()),
+            Err("E_FRAME")
+        );
+    }
+}

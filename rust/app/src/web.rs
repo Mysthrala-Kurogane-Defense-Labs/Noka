@@ -2,7 +2,7 @@
 use axum::{
     Router,
     extract::{Query, Request},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response, Sse, sse::Event},
     routing::get,
@@ -45,27 +45,41 @@ async fn index(Query(params): Query<BTreeMap<String, String>>) -> Result<Html<St
     if q.len() > 1024 {
         return Err(StatusCode::PAYLOAD_TOO_LARGE);
     }
-    let body = crate::html::render(&demo(if params.is_empty() { 1 } else { 3 })?, q);
+    let total = DATA.lines().count();
+    let rev = if params.is_empty() { 1 } else { total };
+    let body = crate::html::render(&demo(rev)?, q);
     Ok(Html(format!(
-        "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Noka review</title><link rel='stylesheet' href='/tokens.css'><script defer src='/review.js'></script><main><h1>Noka · synthetic review</h1>{body}</main></html>"
+        "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Noka review</title><link rel='stylesheet' href='/tokens.css'><script defer src='/review.js'></script><main data-rev='{rev}' data-total='{total}'><h1>Noka · synthetic review</h1>{body}</main></html>"
     )))
 }
-async fn events() -> Response {
+async fn events(headers: HeaderMap) -> Response {
     static LIMIT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(128);
+    let total = DATA.lines().count();
+    let last = match headers.get("last-event-id") {
+        None => 1,
+        Some(value) => match value.to_str().ok().and_then(|v| v.parse::<usize>().ok()) {
+            Some(n) if (1..=total).contains(&n) => n,
+            _ => return StatusCode::BAD_REQUEST.into_response(),
+        },
+    };
+    if last == total {
+        return StatusCode::NO_CONTENT.into_response();
+    }
+
     let Ok(permit) = LIMIT.try_acquire() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
     Sse::new(futures_util::stream::unfold(
-        (2, permit),
-        |(rev, permit)| async move {
-            if rev > 3 {
+        (last + 1, permit),
+        move |(rev, permit)| async move {
+            if rev > total {
                 return None;
             }
             tokio::time::sleep(Duration::from_secs(2)).await;
             let session = demo(rev).ok()?;
-            let data = crate::json(&noka_core::Value::Object(session.root().clone()));
+            let data = crate::html::render(&session, "");
             Some((
-                Ok::<_, Infallible>(Event::default().id(rev.to_string()).data(data.to_string())),
+                Ok::<_, Infallible>(Event::default().id(rev.to_string()).json_data(data).ok()?),
                 (rev + 1, permit),
             ))
         },

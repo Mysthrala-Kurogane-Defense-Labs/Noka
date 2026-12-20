@@ -16,3 +16,4 @@ for port in 4141 4142; do
 done
 node browser/check.mjs
 node browser/reconnect.mjs
+node browser/stream.mjs

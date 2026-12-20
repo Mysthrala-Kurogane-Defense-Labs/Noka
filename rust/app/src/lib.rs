@@ -51,11 +51,13 @@ impl<'a> Visitor<'a> for Read {
 /// # Errors
 /// Returns a stable framing or schema error.
 pub fn decode(bytes: &[u8]) -> Result<Frame> {
+    let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
     if bytes.len() > 65536 {
         return Err("E_LIMIT");
     }
     let (mut depth, mut quoted, mut escape) = (0u32, false, false);
-    for b in bytes {
+    let mut record = std::borrow::Cow::Borrowed(bytes);
+    for (i, b) in bytes.iter().enumerate() {
         match b {
             _ if escape => escape = false,
             b'\\' if quoted => escape = true,
@@ -67,10 +69,25 @@ pub fn decode(bytes: &[u8]) -> Result<Frame> {
                 }
             }
             b']' | b'}' if !quoted => depth = depth.saturating_sub(1),
+            // serde_json otherwise classifies the integer -0 as a float.
+            b'-' if !quoted
+                && bytes.get(i + 1) == Some(&b'0')
+                && matches!(
+                    bytes.get(i + 2),
+                    None | Some(b',' | b'}' | b']' | b' ' | b'\r' | b'\t' | b'\n')
+                )
+                && (i == 0
+                    || matches!(
+                        bytes[i - 1],
+                        b':' | b',' | b'[' | b' ' | b'\r' | b'\t' | b'\n'
+                    )) =>
+            {
+                record.to_mut()[i] = b' ';
+            }
             _ => (),
         }
     }
-    let Wire(Value::Object(m)) = serde_json::from_slice(bytes).map_err(|_| "E_FRAME")? else {
+    let Wire(Value::Object(m)) = serde_json::from_slice(&record).map_err(|_| "E_FRAME")? else {
         return Err("E_SCHEMA");
     };
     parse(&m)
@@ -91,7 +108,7 @@ impl Stream {
                 });
                 self.buf.clear();
                 self.overflow = false;
-            } else if self.buf.len() < 65536 {
+            } else if self.buf.len() < 65536 || (self.buf.len() == 65536 && b == b'\r') {
                 self.buf.push(b);
             } else {
                 self.overflow = true;

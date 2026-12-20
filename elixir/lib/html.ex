@@ -43,7 +43,7 @@ defmodule Noka.HTML do
 
   defp content(t, n, s, q) do
     id = n["id"]
-    value = get_in(s.local, [id, :dirty]) || n["value"]
+    value = Map.get(Map.get(s.local, id, %{}), :dirty, n["value"])
     v = if id == "filter" and q != "", do: q, else: value
     control(t, id, esc(n["label"]), esc(v), n["items"], q)
   end
@@ -89,13 +89,7 @@ defmodule Noka.HTML do
   defp control("table", _, l, _, xs, _), do: table(l, xs)
 
   defp control(t, _, l, _, xs, _) when t in ["line", "bar"] do
-    max_y = xs |> Enum.map(&abs/1) |> Enum.max(fn -> 1 end) |> max(1)
-    count = length(xs)
-
-    marks =
-      Enum.with_index(xs, fn y, i ->
-        mark(t, 10 + div(i * 480, count), div(90 * y, max_y), count)
-      end)
+    marks = Enum.map(coordinates(xs), fn {x, h, width} -> mark(t, x, h, width) end)
 
     plot =
       if t == "line",
@@ -115,11 +109,19 @@ defmodule Noka.HTML do
     ]
   end
 
+  def coordinates(xs) do
+    max_y = xs |> Enum.map(&abs/1) |> Enum.max(fn -> 1 end) |> max(1)
+    count = length(xs)
+
+    Enum.with_index(xs, fn y, i ->
+      {10 + div(i * 480, count), div(90 * y, max_y), max(1, div(360, count))}
+    end)
+  end
+
   defp mark("line", x, h, _), do: "#{x},#{100 - h} "
 
   defp mark("bar", x, h, n),
-    do:
-      "<rect x='#{x}' y='#{min(100, 100 - h)}' width='#{max(1, div(360, n))}' height='#{abs(h)}'/>"
+    do: "<rect x='#{x}' y='#{min(100, 100 - h)}' width='#{n}' height='#{abs(h)}'/>"
 
   defp table(l, xs) do
     rows = Enum.map(xs, &["<tr><td>", esc(&1), "</td></tr>"])

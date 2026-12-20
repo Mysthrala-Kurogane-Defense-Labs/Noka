@@ -30,6 +30,8 @@ async function check(port,width,js) {
  }else{
  await Promise.all([page.waitForURL(/filter=pump/),page.keyboard.press("Enter")]);
  }
+ assert.equal(await page.locator("main").getAttribute("data-rev"),"3");
+ assert.match(await page.locator("output").innerText(),/2/);
  assert.equal(await input.inputValue(),"pump");
  assert.equal(await page.locator("li:visible").count(),2);
  assert.equal(await page.getByRole("table").count(),1);

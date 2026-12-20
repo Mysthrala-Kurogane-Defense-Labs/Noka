@@ -38,4 +38,21 @@ defmodule Noka.LimitsTest do
     assert events == [{:error, "E_LIMIT"}]
     assert Wire.finish(w) == {:error, "E_FRAME"}
   end
+
+  test "full CRLF record and negative zero" do
+    line =
+      ~s({"v":1,"view":"test","rev":1,"op":"init","root":{"id":"m","type":"metric","label":"-0","value":-0}})
+
+    {w, []} =
+      Wire.feed(%Wire{}, String.pad_trailing(line, 65_536) <> "\r", [], fn x, a -> [x | a] end)
+
+    {w, [{:ok, frame}]} = Wire.feed(w, "\n", [], fn x, a -> [x | a] end)
+    assert frame["root"]["value"] === 0
+    assert frame["root"]["label"] == "-0"
+    assert Wire.finish(w) == :ok
+
+    for invalid <- ["-0.0", "-0e1", "--0", "1-0"] do
+      assert {:error, "E_FRAME"} = Wire.decode(String.replace(line, ":-0", ":" <> invalid))
+    end
+  end
 end

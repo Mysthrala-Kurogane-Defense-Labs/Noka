@@ -1,23 +1,67 @@
 "use strict";
-const filter = document.querySelector("#n-filter input");
-filter.addEventListener("input", () => {
-  for (const item of document.querySelectorAll("#n-records li")) {
-    item.hidden = !item.textContent.toLowerCase().includes(filter.value.toLowerCase());
+const main = document.querySelector("main");
+const edits = new Map();
+function filterEvidence() {
+  const query = main.querySelector("input[name=filter]")?.value.toLowerCase() || "";
+  for (const row of main.querySelectorAll(".evidence li")) {
+    row.hidden = !row.textContent.toLowerCase().includes(query);
   }
+}
+main.addEventListener("input", ({target}) => {
+  if (!target.matches("input,select")) return;
+  edits.set(target.name, target.type === "checkbox" ? target.checked : target.value);
+  filterEvidence();
 });
-const source = new EventSource("/events");
-source.onmessage = event => {
-  const {children} = JSON.parse(event.data);
-  document.querySelector("#n-count output").textContent = children.find(x => x.id === "count").value;
-  const note = children.find(x => x.id === "note");
-  if (note) {
-    if (!document.getElementById("n-note")) {
-      const row = document.createElement("p");
-      row.id = "n-note";
-      row.textContent = note.label;
-      document.getElementById("n-root").append(row);
-    }
-    source.close();
+
+// Only parse the same-origin renderer's escaped HTML, never protocol messages.
+function reconcile(html) {
+  const next = new DOMParser().parseFromString(html, "text/html").querySelector("form");
+  const current = main.querySelector("form");
+  const active = document.activeElement;
+  const selection = active.selectionStart == null ? null :
+    [active.selectionStart, active.selectionEnd, active.selectionDirection];
+  for (const tab of next.querySelectorAll("details")) {
+    tab.open = document.getElementById(tab.id)?.open || false;
   }
-};
-window.addEventListener("pagehide", () => source.close());
+  for (const field of next.querySelectorAll("input,select")) {
+    if (!edits.has(field.name)) continue;
+    const value = edits.get(field.name);
+    if (field.type === "checkbox") field.checked = value;
+    else {
+      if (field.tagName === "SELECT" && !Array.from(field.options).some(o => o.value === value)) {
+        field.add(new Option(value, value));
+      }
+      field.value = value;
+    }
+  }
+  for (const name of edits.keys()) {
+    if (!next.querySelector("#n-" + name)) edits.delete(name);
+  }
+  const owner = active.closest("[id]");
+  const key = owner?.id;
+  current.replaceWith(next);
+  filterEvidence();
+  if (key) {
+    const node = document.getElementById(key);
+    const field = node?.querySelector("input,select,summary");
+    field?.focus({preventScroll:true});
+    if (selection) field?.setSelectionRange(...selection);
+  } else if (active.matches("button,a")) {
+    next.querySelector(":scope > " + active.localName)?.focus({preventScroll:true});
+  }
+}
+
+function connect() {
+  const total = Number(main.dataset.total);
+  if (Number(main.dataset.rev) >= total) return;
+  const source = new EventSource("/events");
+  source.onmessage = event => {
+    const rev = Number(event.lastEventId);
+    if (rev <= Number(main.dataset.rev)) return;
+    reconcile(JSON.parse(event.data));
+    main.dataset.rev = String(rev);
+    if (rev === total) source.close();
+  };
+  window.addEventListener("pagehide", () => source.close(), {once:true});
+}
+window.addEventListener("pageshow", connect);
