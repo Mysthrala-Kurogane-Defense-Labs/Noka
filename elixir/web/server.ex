@@ -62,6 +62,11 @@ defmodule Noka.Router do
   end
 end
 
+defmodule Noka.ErrorHTML do
+  @moduledoc "Return only the HTTP status message for endpoint errors."
+  def render(template, _assigns), do: Phoenix.Controller.status_message_from_template(template)
+end
+
 defmodule Noka.Endpoint do
   @moduledoc "Loopback endpoint for synthetic records."
   use Phoenix.Endpoint, otp_app: :noka
@@ -79,6 +84,7 @@ defmodule Noka.Endpoint do
   )
 
   plug(Noka.Guard)
+  plug(Plug.Head)
   plug(Plug.Static, at: "/assets", from: {:phoenix, "priv/static"}, only: ~w(phoenix.min.js))
 
   plug(Plug.Static,
@@ -99,6 +105,7 @@ defmodule Noka.Server do
 
     Application.put_env(:noka, Noka.Endpoint,
       adapter: Bandit.PhoenixAdapter,
+      render_errors: [formats: [html: Noka.ErrorHTML], layout: false],
       server: true,
       http: [ip: {127, 0, 0, 1}, port: 4142],
       url: [host: "127.0.0.1", port: 4142],
