@@ -149,7 +149,7 @@ defmodule Noka.HTML do
   defp mark("line", {x, y, _, value}, _),
     do: "<circle cx='#{x}' cy='#{y}' r='4'><title>#{value}</title></circle>"
 
-  defp mark("bar", {x, y, w, value}, zero),
+  defp mark("bar", {x, y, w, value}, zero) when is_integer(y) and is_integer(zero),
     do:
       "<rect x='#{x}' y='#{min(y, zero)}' width='#{w}' height='#{abs(y - zero)}' rx='3'><title>#{value}</title></rect>"
 
