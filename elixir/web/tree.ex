@@ -67,11 +67,14 @@ defmodule Noka.Tree do
       <% "table" -> %><.rows label={@label} items={@items} />
       <% kind when kind in ["line", "bar"] -> %>
         <figure>
+          <% {zero, coords} = Noka.HTML.geometry(kind, @items) %>
           <svg aria-hidden="true" viewBox="0 0 500 200" fill="currentColor">
+            <path d={"M5 #{zero}H495"} stroke="currentColor" opacity=".35" />
             <%= if kind == "line" do %>
-              <polyline stroke="currentColor" stroke-width="3" fill="none" points={points(@items)} />
+              <polyline :if={coords != []} stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none" points={Noka.HTML.points(coords)} />
+              <circle :for={{x,y,_,value} <- coords} cx={x} cy={y} r="4"><title>{value}</title></circle>
             <% else %>
-              <rect :for={{x,h,width} <- Noka.HTML.coordinates(@items)} x={x} y={min(100,100-h)} width={width} height={abs(h)} />
+              <rect :for={{x,y,w,value} <- coords} x={x} y={min(zero,y)} width={w} height={abs(y-zero)} rx="3"><title>{value}</title></rect>
             <% end %>
           </svg>
           <.rows label={@label} items={@items} />
@@ -85,7 +88,4 @@ defmodule Noka.Tree do
     <table><caption>{@label}</caption><tbody><tr :for={item <- @items}><td>{item}</td></tr></tbody></table>
     """
   end
-
-  defp points(items),
-    do: Enum.map_join(Noka.HTML.coordinates(items), " ", fn {x, h, _} -> "#{x},#{100 - h}" end)
 end

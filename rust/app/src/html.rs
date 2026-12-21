@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 use noka_core::{Map, Session, Value};
+use std::fmt::Write as _;
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -34,31 +35,47 @@ fn chart(kind: &str, label: &str, xs: &[Value]) -> String {
             }
         })
         .collect::<Vec<_>>();
-    let max = ys.iter().map(|value| value.abs()).max().unwrap_or(1).max(1);
-    let mut coords = Vec::new();
+    let lo = ys.iter().copied().min().unwrap_or(0).min(0);
+    let hi = ys.iter().copied().max().unwrap_or(0).max(0);
+    let scale = |v: i128| 185 - (v - lo) * 170 / (hi - lo).max(1);
+    let baseline = scale(0);
+    let mut points = Vec::new();
+
+    let mut marks = String::new();
+    let width = (360 / ys.len().max(1)).max(1);
     for (i, y) in ys.iter().enumerate() {
-        let x = 10 + i * 480 / ys.len();
-        let h = y * 90 / max;
-        let top = 100 - h;
-        coords.push(if kind == "line" {
-            format!("{x},{top}")
+        let top = scale(*y);
+        if kind == "line" {
+            let x = if ys.len() == 1 {
+                250
+            } else {
+                10 + i * 480 / (ys.len() - 1)
+            };
+            points.push(format!("{x},{top}"));
+            let _ = write!(
+                marks,
+                "<circle cx='{x}' cy='{top}' r='4'><title>{y}</title></circle>"
+            );
         } else {
-            format!(
-                "<rect x='{x}' y='{}' width='{}' height='{}'/>",
-                top.min(100),
-                (360 / ys.len()).max(1),
-                h.abs()
-            )
-        });
+            let x = 10 + i * 480 / ys.len() + 60 / ys.len();
+            let start = top.min(baseline);
+            let height = top.abs_diff(baseline);
+            let _ = write!(
+                marks,
+                "<rect x='{x}' y='{start}' width='{width}' height='{height}' rx='3'><title>{y}</title></rect>"
+            );
+        }
     }
-    let points = coords.join(" ");
-    let marks = if kind == "line" {
-        format!("<polyline fill='none' stroke='currentColor' stroke-width='3' points='{points}'/>")
+    let curve = if kind == "line" && !points.is_empty() {
+        let points = points.join(" ");
+        format!(
+            "<polyline fill='none' stroke='currentColor' stroke-width='3' stroke-linejoin='round' points='{points}'/>"
+        )
     } else {
-        points
+        String::new()
     };
     format!(
-        "<figure><svg aria-hidden='true' viewBox='0 0 500 200' fill='currentColor'>{marks}</svg>{}</figure>",
+        "<figure><svg aria-hidden='true' viewBox='0 0 500 200' fill='currentColor'><path d='M5 {baseline}H495' stroke='currentColor' opacity='.35'/>{curve}{marks}</svg>{}</figure>",
         table(label, xs)
     )
 }

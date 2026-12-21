@@ -238,6 +238,22 @@ pub struct Session {
     local: BTreeMap<String, Local>,
 }
 impl Session {
+    /// Commit a bounded group of ordinary UI edits together. Snapshots require
+    /// the separate authenticated recovery path.
+    /// # Errors
+    /// Returns the first protocol error without changing the session.
+    pub fn compose(&mut self, frames: Vec<Frame>) -> Result<i64> {
+        if frames.is_empty() || frames.len() > 128 {
+            return Err(LIMIT);
+        }
+        let mut candidate = self.clone();
+        for frame in frames {
+            candidate.apply(frame, false)?;
+        }
+        *self = candidate;
+        Ok(self.rev())
+    }
+
     #[must_use]
     pub fn root(&self) -> &Map {
         &self.root

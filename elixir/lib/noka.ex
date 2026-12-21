@@ -14,6 +14,18 @@ defmodule Noka do
     "remove" => ~w(id),
     "snapshot" => ~w(root retired)
   }
+  @doc "Apply up to 128 ordinary edits atomically. Recovery remains a separate host operation."
+  def compose(s, [_ | _] = frames) when length(frames) <= 128 do
+    Enum.reduce_while(frames, {:ok, s}, fn frame, {:ok, current} ->
+      case reduce(current, frame) do
+        {:ok, _} = next -> {:cont, next}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  def compose(_, _), do: {:error, @limit}
+
   def reduce(s, m, recovery \\ false)
 
   def reduce(s, m, recovery) when is_map(m) do

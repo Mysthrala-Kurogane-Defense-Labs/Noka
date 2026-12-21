@@ -104,25 +104,54 @@ defmodule Noka.HTML do
   defp control("table", _, l, _, xs, _), do: table(l, xs)
 
   defp control(t, _, l, _, xs, _) when t in ["line", "bar"] do
-    marks = Enum.map(coordinates(xs), fn {x, h, width} -> mark(t, x, h, width) end)
+    {zero, coords} = geometry(t, xs)
 
-    plot =
-      if t == "line",
+    curve =
+      if t == "line" and coords != [],
         do: [
-          "<polyline stroke='currentColor' stroke-width='3' fill='none' points='",
-          marks,
+          "<polyline stroke='currentColor' stroke-width='3' stroke-linejoin='round' fill='none' points='",
+          points(coords),
           "'/>"
         ],
-        else: marks
+        else: []
 
     [
       "<figure><svg aria-hidden='true' viewBox='0 0 500 200' fill='currentColor'>",
-      plot,
+      "<path d='M5 #{zero}H495' stroke='currentColor' opacity='.35'/>",
+      curve,
+      Enum.map(coords, &mark(t, &1, zero)),
       "</svg>",
       table(l, xs),
       "</figure>"
     ]
   end
+
+  def geometry(kind, values) do
+    {low, high} = Enum.reduce(values, {0, 0}, fn y, {a, b} -> {min(y, a), max(y, b)} end)
+    scale = fn v -> 185 - div((v - low) * 170, max(high - low, 1)) end
+    count = length(values)
+
+    coords =
+      Enum.with_index(values, fn value, i ->
+        x = position(kind, i, count)
+        {x, scale.(value), max(1, div(360, count)), value}
+      end)
+
+    {scale.(0), coords}
+  end
+
+  defp position("line", _, 1), do: 250
+  defp position("line", i, n), do: 10 + div(i * 480, n - 1)
+  defp position("bar", i, n), do: 10 + div(i * 480, n) + div(60, n)
+
+  def points(coords), do: Enum.map_join(coords, " ", fn {x, y, _, _} -> "#{x},#{y}" end)
+
+  defp mark("line", {x, y, _, value}, _),
+    do: "<circle cx='#{x}' cy='#{y}' r='4'><title>#{value}</title></circle>"
+
+  defp mark("bar", {x, y, w, value}, zero),
+    do:
+      "<rect x='#{x}' y='#{min(y, zero)}' width='#{w}' height='#{abs(y - zero)}' rx='3'><title>#{value}</title></rect>"
 
   def coordinates(xs) do
     max_y = xs |> Enum.map(&abs/1) |> Enum.max(fn -> 1 end) |> max(1)
@@ -132,11 +161,6 @@ defmodule Noka.HTML do
       {10 + div(i * 480, count), div(90 * y, max_y), max(1, div(360, count))}
     end)
   end
-
-  defp mark("line", x, h, _), do: "#{x},#{100 - h} "
-
-  defp mark("bar", x, h, n),
-    do: "<rect x='#{x}' y='#{min(100, 100 - h)}' width='#{n}' height='#{abs(h)}'/>"
 
   defp table(l, xs) do
     rows = Enum.map(xs, &["<tr><td>", esc(&1), "</td></tr>"])

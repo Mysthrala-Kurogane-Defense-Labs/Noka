@@ -27,3 +27,9 @@ The browser suite checks the synthetic review at 360, 768 and 1440 CSS pixels wi
 All 15 kinds support the same state sequence. The default ready state displays the component. Loading, empty and error replace its visible content with a status message while preserving its identity and local edits. Returning to ready restores the controls. Removal retires the identity and discards local interaction state. The native states tests exercise this sequence for each kind in Rust HTML, standalone Elixir HTML and HEEx.
 
 The reconnect test selects a backward range inside an edited filter and checks the value, focus, selection bounds and direction after reconnection. The stream test also replaces nested controls with a loading status, restores them and then removes their identities.
+
+## Composing a view
+
+Use Rust Session::compose(Vec<Frame>) or Elixir Noka.compose(session, frames) to apply 1–128 ordinary frames as a transaction. The first rejection leaves the existing model, revision, retired IDs and local edits intact. Authenticate snapshots separately. Start a new view for structural changes that replace node types or parents. A visual editor can keep its own drafts for unchanged controls across these independent previews. Never treat a client draft as host authorization.
+
+The native styles accept data-palette="jade" or "ember" and data-density="compact" on a trusted host wrapper. Protocol messages cannot set these attributes. Both renderers scale numeric series across the available range including zero, keep single readings visible, and expose an exact data table alongside the chart.
