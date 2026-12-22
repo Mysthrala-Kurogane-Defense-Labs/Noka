@@ -67,7 +67,7 @@ Windows x86_64, all web features. Source bytes sum regular files in each resolve
 | phoenix_live_view | 1.2.18 | 3581835 | n/a |
 | phoenix_pubsub | 2.4.1 | 111922 | n/a |
 | phoenix_template | 1.1.0 | 23283 | n/a |
-| plug | 1.20.6 | 484345 | n/a |
+| plug | 1.21.0 | 491200 | n/a |
 | plug_crypto | 2.2.1 | 37698 | n/a |
 | sobelow | 0.20.0 | 832508 | n/a |
 | telemetry | 1.4.3 | 57524 | n/a |
@@ -75,7 +75,9 @@ Windows x86_64, all web features. Source bytes sum regular files in each resolve
 | websock | 0.5.4 | 14141 | n/a |
 | websock_adapter | 0.7.2 | 25187 | n/a |
 
-Serde and serde_json provide a maintained JSON parser with a custom duplicate-key visitor. Axum handles HTTP, Tokio supplies timers and async IO, and futures-util drives finite SSE streams. The Rust reducer has no external crates.
+Serde and serde_json provide a maintained JSON parser with a custom duplicate-key visitor. Axum handles HTTP, Tokio supplies timers and async IO, and futures-util drives finite SSE streams. Both `noka-core` and `noka-html` have zero third-party dependencies and enforce `#![forbid(unsafe_code)]`.
+
+`wasm-bindgen` is intentionally not used because its proc-macro expansion generates `unsafe` code inside first-party crates, conflicting with `#![forbid(unsafe_code)]`. Instead, the browser uses the audited first-party JS bridge (`review.js` / `connect.js`) while `wasm32-unknown-unknown` compiles and verifies the portable Rust subset (`noka-core` + `noka-html` + `noka` wire decoder) with zero imports in V8.
 
 Elixir minimal uses OTP JSON. Phoenix and LiveView supply routing, HEEx and stateful browser updates. Bandit serves HTTP and Jason supports Phoenix serialization. Credo checks style and complexity, Dialyxir checks inferred types and Sobelow reviews Phoenix code. Playwright runs only in the separate browser suite.
 

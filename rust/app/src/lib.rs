@@ -2,27 +2,37 @@
 use noka_core::{Frame, MAX, Map, Result, Value, parse};
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::fmt;
+
+pub use noka_html as html;
+
 struct Wire(Value);
 struct Read;
+
 impl<'a> Deserialize<'a> for Wire {
     fn deserialize<D: Deserializer<'a>>(d: D) -> std::result::Result<Self, D::Error> {
         d.deserialize_any(Read)
     }
 }
+
 impl<'a> Visitor<'a> for Read {
     type Value = Wire;
+
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str("protocol value")
     }
+
     fn visit_str<E: de::Error>(self, s: &str) -> std::result::Result<Wire, E> {
         Ok(Wire(Value::Text(s.into())))
     }
+
     fn visit_bool<E: de::Error>(self, b: bool) -> std::result::Result<Wire, E> {
         Ok(Wire(Value::Flag(b)))
     }
+
     fn visit_u64<E: de::Error>(self, i: u64) -> std::result::Result<Wire, E> {
         self.visit_i64(i.try_into().map_err(E::custom)?)
     }
+
     fn visit_i64<E: de::Error>(self, i: i64) -> std::result::Result<Wire, E> {
         if (-MAX..=MAX).contains(&i) {
             Ok(Wire(Value::Number(i)))
@@ -30,6 +40,7 @@ impl<'a> Visitor<'a> for Read {
             Err(E::custom("range"))
         }
     }
+
     fn visit_seq<A: SeqAccess<'a>>(self, mut a: A) -> std::result::Result<Wire, A::Error> {
         let mut xs = vec![];
         while let Some(Wire(x)) = a.next_element()? {
@@ -37,6 +48,7 @@ impl<'a> Visitor<'a> for Read {
         }
         Ok(Wire(Value::List(xs)))
     }
+
     fn visit_map<A: MapAccess<'a>>(self, mut a: A) -> std::result::Result<Wire, A::Error> {
         let mut m = Map::new();
         while let Some((k, Wire(v))) = a.next_entry()? {
@@ -47,6 +59,7 @@ impl<'a> Visitor<'a> for Read {
         Ok(Wire(Value::Object(m)))
     }
 }
+
 /// Decode one complete record without its LF.
 /// # Errors
 /// Returns a stable framing or schema error.
@@ -92,11 +105,13 @@ pub fn decode(bytes: &[u8]) -> Result<Frame> {
     };
     parse(&m)
 }
+
 #[derive(Default)]
 pub struct Stream {
     buf: Vec<u8>,
     overflow: bool,
 }
+
 impl Stream {
     pub fn feed(&mut self, chunk: &[u8], mut receive: impl FnMut(Result<Frame>)) {
         for &b in chunk {
@@ -115,6 +130,7 @@ impl Stream {
             }
         }
     }
+
     /// Require a complete final record.
     /// # Errors
     /// Reports an unterminated record.
@@ -128,6 +144,7 @@ impl Stream {
         }
     }
 }
+
 #[must_use]
 pub fn json(v: &Value) -> serde_json::Value {
     match v {
@@ -138,8 +155,10 @@ pub fn json(v: &Value) -> serde_json::Value {
         Value::Object(m) => m.iter().map(|(k, x)| (k.clone(), json(x))).collect(),
     }
 }
-pub mod html;
+
 #[cfg(feature = "web")]
 pub mod post;
+#[cfg(all(feature = "studio", not(feature = "industrial")))]
+pub mod studio;
 #[cfg(feature = "web")]
 pub mod web;

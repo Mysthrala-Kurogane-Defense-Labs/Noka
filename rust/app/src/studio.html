@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Noka · Interactive Studio</title>
+  <link rel="stylesheet" href="/tokens.css">
+  <script defer src="/studio.js"></script>
+</head>
+<body class="studio-body">
+  <main class="studio-shell">
+    <header class="page-head">
+      <h1>Noka · Interactive Studio</h1>
+      <nav class="top-nav" aria-label="Views">
+        <a href="/">OT Review</a>
+        <a href="/studio" aria-current="page">Interactive Studio</a>
+      </nav>
+    </header>
+
+    <section class="studio-toolbar" aria-label="Workspace controls">
+      <div class="tool-group">
+        <label>Template
+          <select id="tpl">
+            <option value="review">Station 07 · OT Evidence Review</option>
+            <option value="ops">Substation 04 · Operations Dashboard</option>
+            <option value="workflow">Maintenance Approval Workflow</option>
+            <option value="catalogue">Full 15-Component Catalogue</option>
+          </select>
+        </label>
+        <label>Host palette
+          <select id="palette">
+            <option value="">Default (Iris)</option>
+            <option value="jade">Jade</option>
+            <option value="ember">Ember</option>
+          </select>
+        </label>
+        <label>Density
+          <select id="density">
+            <option value="">Normal</option>
+            <option value="compact">Compact</option>
+          </select>
+        </label>
+        <label class="inline-check">
+          <input id="confirm-sensitive" type="checkbox"> Confirm sensitive actions
+        </label>
+      </div>
+      <div class="tool-meta">
+        <span id="studio-status" role="status">Connecting…</span>
+        <button id="btn-retry-event" type="button" disabled>Replay last event ID</button>
+        <button id="btn-gap" type="button">Test revision gap</button>
+        <button id="btn-snapshot" type="button">Authenticated snapshot</button>
+      </div>
+    </section>
+
+    <div class="studio-layout">
+      <div class="studio-stage-wrap">
+        <div class="stage-bar">
+          <strong>Live Noka View</strong>
+          <span id="stage-rev">rev 0</span>
+        </div>
+        <div id="stage" class="studio-stage" aria-live="off"></div>
+      </div>
+
+      <aside class="studio-inspector" aria-label="Protocol inspector">
+        <section class="panel-card">
+          <h2>Compose Frame</h2>
+          <div class="compose-grid">
+            <label>Parent container
+              <select id="add-parent"></select>
+            </label>
+            <label>Component type
+              <select id="add-type">
+                <option value="metric">metric</option>
+                <option value="heading">heading</option>
+                <option value="text">text</option>
+                <option value="input">input</option>
+                <option value="select">select</option>
+                <option value="checkbox">checkbox</option>
+                <option value="button">button</option>
+                <option value="table">table (multi-column)</option>
+                <option value="line">line chart</option>
+                <option value="bar">bar chart</option>
+                <option value="diff">diff</option>
+                <option value="evidence">evidence</option>
+                <option value="grid">grid</option>
+                <option value="stack">stack</option>
+                <option value="tabs">tabs</option>
+              </select>
+            </label>
+            <label>Label
+              <input id="add-label" value="New component">
+            </label>
+          </div>
+          <div class="btn-row">
+            <button id="btn-append" type="button">Append node</button>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h2>Node Lifecycle</h2>
+          <div class="compose-grid">
+            <label>Target live node
+              <select id="target-node"></select>
+            </label>
+            <label>State
+              <select id="target-state">
+                <option value="ready">ready</option>
+                <option value="loading">loading</option>
+                <option value="empty">empty</option>
+                <option value="error">error</option>
+              </select>
+            </label>
+          </div>
+          <div class="btn-row">
+            <button id="btn-set-state" type="button">Apply state</button>
+            <button id="btn-remove" type="button">Remove &amp; retire ID</button>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h2>Raw NDJSON</h2>
+          <label>Frames (one JSON object per line)
+            <textarea id="ndjson" rows="5" spellcheck="false"></textarea>
+          </label>
+          <div class="btn-row">
+            <label class="inline-check"><input id="chk-atomic" type="checkbox" checked> Atomic compose</label>
+            <label class="inline-check"><input id="chk-recovery" type="checkbox"> Recovery</label>
+            <button id="btn-send-ndjson" type="button">Send NDJSON</button>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h2>Audit &amp; Retired IDs</h2>
+          <p class="small-meta">Retired IDs: <code id="retired-ids">none</code></p>
+          <ul id="audit-log" class="audit-list" tabindex="0" aria-label="Audit log"></ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

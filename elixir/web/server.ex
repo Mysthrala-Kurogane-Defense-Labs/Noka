@@ -4,8 +4,10 @@ defmodule Noka.Guard do
   def init(opts), do: opts
 
   def call(conn, _) do
-    if conn.host == "127.0.0.1" and conn.port == 4142 and
-         get_req_header(conn, "origin") in [[], ["http://127.0.0.1:4142"]] and
+    expected_port = Application.get_env(:noka, :port, 4142)
+
+    if conn.host == "127.0.0.1" and conn.port == expected_port and
+         get_req_header(conn, "origin") in [[], ["http://127.0.0.1:#{expected_port}"]] and
          get_req_header(conn, "sec-fetch-site") in [[], ["none"], ["same-origin"]] do
       fetch_query_params(conn)
     else
@@ -39,7 +41,7 @@ defmodule Noka.Layout do
 end
 
 defmodule Noka.Router do
-  @moduledoc "Read-only demonstration routes."
+  @moduledoc "Demonstration and optional interactive Studio routes."
   use Phoenix.Router
   import Phoenix.LiveView.Router
 
@@ -59,6 +61,10 @@ defmodule Noka.Router do
   scope "/" do
     pipe_through(:browser)
     live("/", Noka.ReviewLive)
+
+    if System.get_env("NOKA_INDUSTRIAL") != "1" and System.get_env("NOKA_STUDIO") != "0" do
+      live("/studio", Noka.StudioLive)
+    end
   end
 end
 
@@ -99,23 +105,30 @@ defmodule Noka.Endpoint do
 end
 
 defmodule Noka.Server do
-  @moduledoc "Supervise the demo endpoint and PubSub."
-  def start do
+  @moduledoc "Supervise PubSub, bounded session owners and the Phoenix endpoint."
+  def start(opts \\ []) do
+    port = Keyword.get(opts, :port, 4142)
+    Application.put_env(:noka, :port, port)
     Application.put_env(:phoenix, :filter_parameters, ["filter", "_csrf_token"])
 
     Application.put_env(:noka, Noka.Endpoint,
       adapter: Bandit.PhoenixAdapter,
       render_errors: [formats: [html: Noka.ErrorHTML], layout: false],
       server: true,
-      http: [ip: {127, 0, 0, 1}, port: 4142],
-      url: [host: "127.0.0.1", port: 4142],
-      check_origin: ["http://127.0.0.1:4142"],
+      http: [ip: {127, 0, 0, 1}, port: port],
+      url: [host: "127.0.0.1", port: port],
+      check_origin: ["http://127.0.0.1:#{port}"],
       pubsub_server: Noka.PubSub,
       secret_key_base: Base.encode64(:crypto.strong_rand_bytes(64)),
       live_view: [signing_salt: "NokaLiveView"]
     )
 
-    Supervisor.start_link([{Phoenix.PubSub, name: Noka.PubSub}, Noka.Endpoint],
+    Supervisor.start_link(
+      [
+        {Phoenix.PubSub, name: Noka.PubSub},
+        {Noka.Sessions, name: Noka.StudioSessions, limit: 64},
+        Noka.Endpoint
+      ],
       strategy: :one_for_one
     )
   end

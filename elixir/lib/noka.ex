@@ -1,11 +1,13 @@
 defmodule Noka do
-  @moduledoc "Immutable per-session, per-view reducer."
+  @moduledoc "Immutable per-session, per-view reducer for Noka protocol 1."
   defstruct root: nil, rev: 0, last: nil, view: nil, local: %{}, live: %{}, retired: MapSet.new()
+
   @schema "E_SCHEMA"
   @limit "E_LIMIT"
   @id "E_ID"
   @rev "E_REV"
   @parent "E_PARENT"
+  @max_int 9_007_199_254_740_991
   @containers ~w(stack grid tabs)
   @fields %{
     "init" => ~w(root),
@@ -14,6 +16,11 @@ defmodule Noka do
     "remove" => ~w(id),
     "snapshot" => ~w(root retired)
   }
+
+  @doc "Validate a protocol 1 identifier."
+  def valid_id?(k) when is_binary(k), do: Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, k)
+  def valid_id?(_), do: false
+
   @doc "Apply up to 128 ordinary edits atomically. Recovery remains a separate host operation."
   def compose(s, [_ | _] = frames) when length(frames) <= 128 do
     Enum.reduce_while(frames, {:ok, s}, fn frame, {:ok, current} ->
@@ -44,12 +51,17 @@ defmodule Noka do
 
   defp commit(s, m, snapshot) do
     rev = m["rev"]
-    ensure(rev > s.rev and rev <= 9_007_199_254_740_991 and (snapshot or rev == s.rev + 1), @rev)
+    ensure(rev > s.rev and rev <= @max_int and (snapshot or rev == s.rev + 1), @rev)
     root = change(s, m)
     live = scan(root, 1, "", %{})
     ensure(size(root) <= 4_194_304, @limit)
     retired = retire(s, live, m)
     ensure(map_size(live) + MapSet.size(retired) <= 8192, @limit)
+
+    local =
+      s.local
+      |> Map.take(Map.keys(live))
+      |> Map.new(fn {k, entry} -> {k, prune_expanded(entry, live)} end)
 
     {:ok,
      %{
@@ -60,9 +72,15 @@ defmodule Noka do
          view: m["view"],
          live: live,
          retired: retired,
-         local: Map.take(s.local, Map.keys(live))
+         local: local
      }}
   end
+
+  defp prune_expanded(%{expanded: %MapSet{} = set} = entry, live) do
+    %{entry | expanded: MapSet.filter(set, &Map.has_key?(live, &1))}
+  end
+
+  defp prune_expanded(entry, _live), do: entry
 
   defp retire(s, live, m) do
     removed = Map.keys(s.live) -- Map.keys(live)
@@ -140,40 +158,102 @@ defmodule Noka do
     )
   end
 
-  defp fields(t, %{"children" => xs}) when t in @containers and is_list(xs), do: ["children"]
-  defp fields(t, %{"label" => l} = n) when is_binary(l), do: props(t, n)
-  defp fields(_, _), do: throw(@schema)
-  defp props(t, _) when t in ~w(heading text button), do: ["label"]
-
-  defp props("metric", %{"value" => v}) when is_integer(v) and abs(v) <= 9_007_199_254_740_991,
-    do: ~w(label value)
-
-  defp props("checkbox", %{"value" => v}) when is_boolean(v), do: ~w(label value)
-  defp props("input", %{"value" => v}) when is_binary(v), do: ~w(label value)
-
-  defp props(t, %{"items" => xs} = n) when is_list(xs) and t in ~w(select table diff evidence) do
-    ensure(Enum.all?(xs, &is_binary/1), @schema)
-
-    if t == "select" do
-      ensure(n["value"] in xs, @schema)
-      ~w(label items value)
-    else
-      ~w(label items)
-    end
+  defp fields(t, %{"children" => xs} = n) when t in @containers and is_list(xs) do
+    ["children"] ++ opt_string(n, "label")
   end
 
-  defp props(t, %{"items" => xs}) when t in ~w(line bar) and is_list(xs) do
-    ensure(Enum.all?(xs, &(is_integer(&1) and abs(&1) <= 9_007_199_254_740_991)), @schema)
+  defp fields(t, %{"label" => l} = n) when is_binary(l), do: props(t, n)
+  defp fields(_, _), do: throw(@schema)
+
+  defp props(t, _) when t in ~w(heading text), do: ["label"]
+
+  defp props("button", n) do
+    action = opt_id(n, "action")
+    object = opt_id(n, "object")
+    ensure(object == [] or action != [], @schema)
+    ["label"] ++ action ++ object
+  end
+
+  defp props("metric", %{"value" => v} = n) when is_integer(v) and abs(v) <= @max_int do
+    ~w(label value) ++ opt_string(n, "unit")
+  end
+
+  defp props("checkbox", %{"value" => v}) when is_boolean(v), do: ~w(label value)
+
+  defp props("input", %{"value" => v} = n) when is_binary(v) do
+    ~w(label value) ++ opt_string(n, "placeholder") ++ opt_id(n, "filter_target")
+  end
+
+  defp props("select", %{"items" => xs, "value" => v} = n) when is_list(xs) do
+    ensure(Enum.all?(xs, &is_binary/1) and v in xs, @schema)
+    ~w(label items value) ++ opt_id(n, "filter_target")
+  end
+
+  defp props("table", %{"items" => xs}) when is_list(xs) do
+    ensure(Enum.all?(xs, &is_binary/1), @schema)
     ~w(label items)
   end
 
+  defp props("table", %{"columns" => [_ | _] = cols, "rows" => rows}) when is_list(rows) do
+    width = length(cols)
+    ensure(Enum.all?(cols, &is_binary/1), @schema)
+
+    ensure(
+      Enum.all?(rows, fn r ->
+        is_list(r) and length(r) == width and Enum.all?(r, &is_binary/1)
+      end),
+      @schema
+    )
+
+    ~w(label columns rows)
+  end
+
+  defp props(t, %{"items" => xs}) when t in ~w(diff evidence) and is_list(xs) do
+    ensure(Enum.all?(xs, &is_binary/1), @schema)
+    ~w(label items)
+  end
+
+  defp props(t, %{"items" => xs} = n) when t in ~w(line bar) and is_list(xs) do
+    ensure(Enum.all?(xs, &(is_integer(&1) and abs(&1) <= @max_int)), @schema)
+
+    labels =
+      if Map.has_key?(n, "labels") do
+        ls = n["labels"]
+        ensure(is_list(ls) and length(ls) == length(xs) and Enum.all?(ls, &is_binary/1), @schema)
+        ["labels"]
+      else
+        []
+      end
+
+    ~w(label items) ++ labels ++ opt_string(n, "unit")
+  end
+
   defp props(_, _), do: throw(@schema)
+
+  defp opt_string(n, key) do
+    if Map.has_key?(n, key) do
+      ensure(is_binary(n[key]), @schema)
+      [key]
+    else
+      []
+    end
+  end
+
+  defp opt_id(n, key) do
+    if Map.has_key?(n, key) do
+      id(n[key])
+      [key]
+    else
+      []
+    end
+  end
+
   defp ensure(true, _), do: :ok
   defp ensure(false, code), do: throw(code)
 
   defp id(k) do
     ensure(is_binary(k), @schema)
-    ensure(Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, k), @id)
+    ensure(valid_id?(k), @id)
     k
   end
 

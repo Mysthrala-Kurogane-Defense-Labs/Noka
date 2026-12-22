@@ -2,7 +2,10 @@ defmodule Noka.Sessions do
   @moduledoc "Bounded supervision for authenticated session owners."
   use DynamicSupervisor
 
-  def start_link(opts), do: DynamicSupervisor.start_link(__MODULE__, opts)
+  def start_link(opts) do
+    {sup_opts, init_opts} = Keyword.split(opts, [:name])
+    DynamicSupervisor.start_link(__MODULE__, init_opts, sup_opts)
+  end
 
   @impl true
   def init(opts) do

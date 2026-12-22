@@ -5,27 +5,49 @@ const expanded = new Map();
 let retainedFocus;
 document.addEventListener("focusin", () => { retainedFocus = undefined; });
 document.addEventListener("pointerdown", () => { retainedFocus = undefined; });
-function filterEvidence() {
-  const query = main.querySelector("input[name=filter]")?.value.toLowerCase() || "";
-  for (const row of main.querySelectorAll(".evidence li")) {
-    row.hidden = !row.textContent.toLowerCase().includes(query);
+
+function applyFilters(scope = main) {
+  const filters = [];
+  for (const field of scope.querySelectorAll("input[data-filter-target],select[data-filter-target]")) {
+    const q = (field.value || "").trim().toLowerCase();
+    filters.push([field.dataset.filterTarget || "*", q]);
+  }
+  for (const list of scope.querySelectorAll(".evidence")) {
+    const id = list.id.slice(2);
+    const active = filters.filter(([target]) => target === "*" || target === id);
+    const needle = active.map(([, q]) => q).find(Boolean) || "";
+    for (const row of list.querySelectorAll("li")) {
+      row.hidden = needle !== "" && !row.textContent.toLowerCase().includes(needle);
+    }
+  }
+  for (const tbl of scope.querySelectorAll(".table")) {
+    const id = tbl.id.slice(2);
+    const active = filters.filter(([target]) => target === id);
+    if (!active.length) continue;
+    const needle = active.map(([, q]) => q).find(Boolean) || "";
+    for (const row of tbl.querySelectorAll("tbody tr")) {
+      row.hidden = needle !== "" && !row.textContent.toLowerCase().includes(needle);
+    }
   }
 }
+
 main.addEventListener("input", ({target}) => {
   if (!target.matches("input,select")) return;
   edits.set(target.name, target.type === "checkbox" ? target.checked : target.value);
-  filterEvidence();
+  applyFilters();
 });
 
 // Only parse the same-origin renderer's escaped HTML, never protocol messages.
 function reconcile(html) {
-  const next = new DOMParser().parseFromString(html, "text/html").querySelector("form");
-  const current = main.querySelector("form");
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  const next = parsed.querySelector("form, .noka-view");
+  const current = main.querySelector("form, .noka-view");
+  if (!next || !current) return;
   const active = document.activeElement;
-  const selection = active.selectionStart == null ? null :
-    [active.selectionStart, active.selectionEnd, active.selectionDirection];
-  for (const tab of current.querySelectorAll("details")) expanded.set(tab.id, tab.open);
-  for (const tab of next.querySelectorAll("details")) {
+  const selection = active && active.selectionStart != null ?
+    [active.selectionStart, active.selectionEnd, active.selectionDirection] : null;
+  for (const tab of current.querySelectorAll("details[id]")) expanded.set(tab.id, tab.open);
+  for (const tab of next.querySelectorAll("details[id]")) {
     if (expanded.has(tab.id)) tab.open = expanded.get(tab.id);
   }
   for (const field of next.querySelectorAll("input,select")) {
@@ -39,7 +61,7 @@ function reconcile(html) {
       field.value = value;
     }
   }
-  const live = new Set(Element.prototype.getAttribute.call(next, "data-live")?.split(" ") ??
+  const live = new Set(Element.prototype.getAttribute.call(next, "data-live")?.split(" ").filter(Boolean) ??
     Array.from(next.querySelectorAll("section[id]"), node => node.id.slice(2)));
   for (const name of edits.keys()) if (!live.has(name)) edits.delete(name);
   for (const id of expanded.keys()) if (!live.has(id.slice(4))) expanded.delete(id);
@@ -47,33 +69,33 @@ function reconcile(html) {
     const key = active.closest("[id]")?.id;
     retainedFocus = key ? {key, selection} : undefined;
   }
-  if (retainedFocus && !live.has(retainedFocus.key.replace(/^(n-|tab-)/, ""))) {
+  if (retainedFocus && !live.has(retainedFocus.key.replace(/^(n-|tab-|field-)/, ""))) {
     retainedFocus = undefined;
   }
   const restore = retainedFocus;
   current.replaceWith(next);
-  filterEvidence();
+  applyFilters();
   if (restore) {
     const node = document.getElementById(restore.key);
-    const field = node?.querySelector("input,select,summary");
-    field?.focus({preventScroll:true});
-    if (restore.selection) field?.setSelectionRange(...restore.selection);
-  } else if (active.matches("button,a")) {
-    next.querySelector(":scope > " + active.localName)?.focus({preventScroll:true});
+    const field = node?.matches("input,select,summary") ? node : node?.querySelector("input,select,summary");
+    field?.focus({preventScroll: true});
+    if (restore.selection && field?.setSelectionRange) field.setSelectionRange(...restore.selection);
+  } else if (active && active.matches("button,a")) {
+    next.querySelector(".noka-form-actions " + active.localName)?.focus({preventScroll: true});
   }
 }
 
 function connect() {
-  const total = Number(main.dataset.total);
-  if (Number(main.dataset.rev) >= total) return;
+  const total = Number(main.dataset.total || 0);
+  if (total > 0 && Number(main.dataset.rev) >= total) return;
   const source = new EventSource("/events");
   source.onmessage = event => {
     const rev = Number(event.lastEventId);
     if (rev <= Number(main.dataset.rev)) return;
     reconcile(JSON.parse(event.data));
     main.dataset.rev = String(rev);
-    if (rev === total) source.close();
+    if (total > 0 && rev === total) source.close();
   };
-  window.addEventListener("pagehide", () => source.close(), {once:true});
+  window.addEventListener("pagehide", () => source.close(), {once: true});
 }
 window.addEventListener("pageshow", connect);

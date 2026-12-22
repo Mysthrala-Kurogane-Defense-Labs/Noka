@@ -1,35 +1,27 @@
-# Components in protocol 1
+# Components in Protocol 1
 
-All components default to ready. Explicit empty, loading and error states replace content with a status message. Ready lists may contain zero rows. The model never supplies markup. Names are taken from the required label unless noted.
+All 15 components default to `state: "ready"`. Setting `state` to `"empty"`, `"loading"`, or `"error"` replaces the node's visible content with `<p role="status">…</p>` while preserving node identity and local interaction state. Ready lists and tables may contain zero rows. Protocol messages never supply HTML, CSS, scripts, URLs, or expressions.
 
-| Type | Interaction and accessibility check |
-|---|---|
-| stack | Read children in document order. No focus stop. |
-| grid | Check reading order while columns wrap at 360 px. |
-| tabs | Native disclosure sections named by child ID. Tab to summary, Enter or Space toggles. Multiple sections can remain open. |
-| heading | Level two heading inside the host page. Check headings navigation. |
-| text | Paragraph. Verify punctuation and long translations. |
-| metric | Polite output with adjacent label. Verify updates without focus movement. |
-| input | Wrapped label. Tab, edit, move caret and submit with Enter. |
-| select | Native select. Check arrows and selected option. |
-| checkbox | Native checkbox. Space toggles the checked default. |
-| button | Disabled until a trusted host supplies an action. No automatic dispatch. |
-| table | Single-column rows with caption in source order. |
-| line | Numeric SVG with a captioned data table. SVG is hidden from assistive technology. |
-| bar | Signed heights around zero, same table alternative. |
-| diff | Preformatted lines with heading. Verify literal delimiters. |
-| evidence | Heading and list. Search from the review form and reset with a link. |
+| Type | Required fields | Optional fields | Accessibility and keyboard behavior |
+|---|---|---|---|
+| `stack` | `id`, `type`, `children` | `label`, `state` | Document-order vertical flow; optional `aria-label` when `label` is set. No focus trap. |
+| `grid` | `id`, `type`, `children` | `label`, `state` | Responsive grid wrapping cleanly at 360 px; optional `aria-label`. |
+| `tabs` | `id`, `type`, `children` | `label`, `state` | Native `<details id="tab-{child_id}">` disclosures titled by child `label` (fallback `id`). Tab to `<summary>`, Enter/Space toggles; expansion stored on the `tabs` node. |
+| `heading` | `id`, `type`, `label` | `state` | Level-2 heading (`<h2>`) inside the host page. |
+| `text` | `id`, `type`, `label` | `state` | Escaped paragraph (`<p>`). Supports long translations without overflow. |
+| `metric` | `id`, `type`, `label`, `value` | `unit`, `state` | Label paired with `<output aria-live="polite">` and optional unit text. Updates without stealing focus. |
+| `input` | `id`, `type`, `label`, `value` | `placeholder`, `filter_target`, `state` | Wrapped `<label>` + `<input>`. Preserves dirty draft, focus, and selection range/direction across updates and reconnects. |
+| `select` | `id`, `type`, `label`, `items`, `value` | `filter_target`, `state` | Native `<select>`. Preserves dirty selection even if options change. |
+| `checkbox` | `id`, `type`, `label`, `value` | `state` | Native checkbox (`Space` toggles). Dirty boolean preserved across updates. |
+| `button` | `id`, `type`, `label` | `action`, `object`, `state` | Deny-by-default: renders `disabled` unless the host explicitly allowlists `action` (or `action:object`). Never triggers implicit writes. |
+| `table` | `id`, `type`, `label`, and either `items` OR (`columns` + `rows`) | `state` | Captioned `<table>`. Multi-column mode renders `<thead ><th scope="col">…</th></thead>` inside a responsive scroll container. Filterable via `filter_target`. |
+| `line` | `id`, `type`, `label`, `items` | `labels`, `unit`, `state` | Scaled integer-coordinate SVG polyline + points (`aria-hidden="true"`) paired with an accessible HTML `<table>` alternative (2 columns when `labels` are supplied). |
+| `bar` | `id`, `type`, `label`, `items` | `labels`, `unit`, `state` | Signed bars anchored to the zero baseline (`aria-hidden="true"`) paired with the same accessible HTML `<table>` alternative. |
+| `diff` | `id`, `type`, `label`, `items` | `state` | Heading (`<h3>`) + escaped `<pre>` block preserving literal delimiters. |
+| `evidence` | `id`, `type`, `label`, `items` | `state` | Heading (`<h3>`) + list (`<ul>`). Filterable via `filter_target` or fallback GET `?filter=...` with no JS. |
 
-The browser suite checks the synthetic review at 360, 768 and 1440 CSS pixels with and without scripts. The catalogue fixture exercises all 15 render paths. The catalogue test exercises disclosure keys, text editing, checkbox toggles, selection, disabled buttons, heading levels and table alternatives. Manual screen reader verification remains separate.
+## State transitions and host composition
 
-## State transitions
-
-All 15 kinds support the same state sequence. The default ready state displays the component. Loading, empty and error replace its visible content with a status message while preserving its identity and local edits. Returning to ready restores the controls. Removal retires the identity and discards local interaction state. The native states tests exercise this sequence for each kind in Rust HTML, standalone Elixir HTML and HEEx.
-
-The reconnect test selects a backward range inside an edited filter and checks the value, focus, selection bounds and direction after reconnection. The stream test also replaces nested controls with a loading status, restores them and then removes their identities.
-
-## Composing a view
-
-Use Rust Session::compose(Vec<Frame>) or Elixir Noka.compose(session, frames) to apply 1–128 ordinary frames as a transaction. The first rejection leaves the existing model, revision, retired IDs and local edits intact. Authenticate snapshots separately. Start a new view for structural changes that replace node types or parents. A visual editor can keep its own drafts for unchanged controls across these independent previews. Never treat a client draft as host authorization.
-
-The native styles accept data-palette="jade" or "ember" and data-density="compact" on a trusted host wrapper. Protocol messages cannot set these attributes. Both renderers scale numeric series across the available range including zero, keep single readings visible, and expose an exact data table alongside the chart.
+- Native tests in both Rust (`rust/app/tests/states.rs`, `rust/app/tests/property.rs`) and Elixir (`elixir/test/states_test.exs`, `elixir/test/property_test.exs`) exercise `loading`, `empty`, `error`, and `ready` across all 15 types in offline HTML and Phoenix HEEx.
+- `Session::compose` (Rust) and `Noka.compose/2` (Elixir) apply 1–128 ordinary frames atomically; any error leaves the prior tree, revision, retired IDs, and local drafts intact.
+- Host styling attributes (`data-palette="jade"|"ember"`, `data-density="compact"`) live strictly on the trusted host wrapper (`design/tokens.css`), never inside wire frames.

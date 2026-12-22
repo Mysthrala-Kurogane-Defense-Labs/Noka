@@ -239,11 +239,12 @@ dependencies = [
 
 [[package]]
 name = "noka"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "axum",
  "futures-util",
  "noka-core",
+ "noka-html",
  "serde",
  "serde_json",
  "tokio",
@@ -251,7 +252,14 @@ dependencies = [
 
 [[package]]
 name = "noka-core"
-version = "1.0.0"
+version = "1.0.1"
+
+[[package]]
+name = "noka-html"
+version = "1.0.1"
+dependencies = [
+ "noka-core",
+]
 
 [[package]]
 name = "percent-encoding"

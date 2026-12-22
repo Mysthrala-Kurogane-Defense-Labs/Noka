@@ -9,7 +9,7 @@ ifneq ($(OS)-$(FLAVOR),host-minimal)
 $(error wasm32 requires OS=host FLAVOR=minimal)
 endif
 target := wasm32-unknown-unknown
-flags := -p noka-core --example portable
+flags := -p noka --example portable
 else
 triplet-linux-x86_64 := x86_64-unknown-linux-gnu
 triplet-linux-aarch64 := aarch64-unknown-linux-gnu
@@ -19,7 +19,7 @@ target := $(triplet-$(os)-$(arch))
 ifeq ($(target),)
 $(error Unsupported OS or ARCH)
 endif
-flags := $(if $(filter 1,$(web)),--features web,)
+flags := $(if $(filter 1,$(industrial)),--features industrial,$(if $(filter 1,$(studio)),--features studio,$(if $(filter 1,$(web)),--features web,)))
 endif
 ifneq ($(target),$(host))
 ifneq ($(filter-out build fmt lint,$(MAKECMDGOALS)),)
@@ -34,7 +34,7 @@ ifeq ($(PROFILE)-$(target),release-$(host))
 	$(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),target)/$(target)/release/noka$(if $(filter windows,$(system)),.exe,) < ../fixtures/review.ndjson
 endif
 dev:
-	cargo run $(opts) --features web -- serve
+	cargo run $(opts) --features studio -- serve
 fmt:
 	cargo fmt --all --check
 lint:
@@ -48,4 +48,4 @@ bench:
 audit:
 	cargo audit
 sbom:
-	syft dir:. --source-name noka-rust --source-version 1.0.0 --exclude "./target/**" --exclude "./_build/**" --exclude "./deps/**" -o cyclonedx-json=../rust.cdx.json
+	syft dir:. --source-name noka-rust --source-version 1.0.1 --exclude "./target/**" --exclude "./_build/**" --exclude "./deps/**" -o cyclonedx-json=../rust.cdx.json

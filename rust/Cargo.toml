@@ -1,8 +1,10 @@
 [workspace]
-members=["core","app"]
-resolver="3"
+members = ["core", "html", "app"]
+resolver = "3"
+
 [workspace.lints.rust]
-unsafe_code="forbid"
+unsafe_code = "forbid"
+
 [workspace.lints.clippy]
-all="deny"
-pedantic="deny"
+all = "deny"
+pedantic = "deny"

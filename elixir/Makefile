@@ -12,6 +12,8 @@ ifeq ($(filter linux-x86_64 linux-aarch64 macos-aarch64 windows-x86_64,$(system)
 $(error Unsupported native Elixir environment)
 endif
 export NOKA_WEB := $(web)
+export NOKA_INDUSTRIAL := $(industrial)
+export NOKA_STUDIO := $(studio)
 export MIX_BUILD_ROOT := _build/$(system)-$(cpu)-$(FLAVOR)
 build:
 	mix deps.get --check-locked
@@ -41,9 +43,10 @@ test:
 conformance:
 	mix test test/parity_test.exs --warnings-as-errors
 bench:
-	mix run bench/latency.exs
+	MIX_ENV=prod mix compile --warnings-as-errors
+	MIX_ENV=prod mix run --no-compile bench/latency.exs
 audit:
 	mix hex.audit
 	osv-scanner scan source -L mix.lock
 sbom:
-	syft dir:. --source-name noka-elixir --source-version 1.0.0 --exclude "./target/**" --exclude "./_build/**" --exclude "./deps/**" -o cyclonedx-json=../elixir.cdx.json
+	syft dir:. --source-name noka-elixir --source-version 1.0.1 --exclude "./target/**" --exclude "./_build/**" --exclude "./deps/**" -o cyclonedx-json=../elixir.cdx.json

@@ -6,9 +6,14 @@ defmodule Noka.ContractTest do
 
   test "retained controls, disclosure and matching acknowledgement" do
     {:ok, s} = Noka.reduce(%Noka{}, JSON.decode!(File.read!("../fixtures/catalogue.ndjson")))
-    edited = Noka.interact(s, "select", %{expanded: true, dirty: "<draft>", pending: "once"})
+
+    edited =
+      s
+      |> Noka.interact("tabs", %{expanded: MapSet.new(["select"])})
+      |> Noka.interact("select", %{dirty: "<draft>", pending: "once"})
+
     html = edited |> Noka.acknowledge("select", "wrong") |> HTML.render("")
-    assert html =~ "<details open><summary>select"
+    assert html =~ "<details id='tab-select' open><summary>&lt;unsafe&gt; &amp; ノカ"
     assert html =~ "<option selected>&lt;draft&gt;</option>"
     refute HTML.render(Noka.acknowledge(edited, "select", "once"), "") =~ "&lt;draft&gt;"
 
@@ -21,7 +26,8 @@ defmodule Noka.ContractTest do
                "id" => "select"
              })
 
-    assert removed.local == %{}
+    refute Map.has_key?(removed.local, "select")
+    assert removed.local["tabs"].expanded == MapSet.new()
   end
 
   test "each byte may arrive separately and server defaults cannot replace edits" do

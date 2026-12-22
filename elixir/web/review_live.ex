@@ -7,6 +7,7 @@ defmodule Noka.ReviewLive do
             {:ok, m} = Noka.Wire.decode(String.trim_trailing(line))
             m
           end)
+
   def mount(params, _, socket) do
     resume = connected?(socket) && get_connect_params(socket)["rev"]
 
@@ -26,7 +27,10 @@ defmodule Noka.ReviewLive do
     if connected?(socket) and count < length(@frames),
       do: Process.send_after(self(), :advance, 2000)
 
-    {:ok, assign(socket, model: s, filter: "")}
+    studio_enabled =
+      System.get_env("NOKA_INDUSTRIAL") != "1" and System.get_env("NOKA_STUDIO") != "0"
+
+    {:ok, assign(socket, model: s, filter: "", studio_enabled: studio_enabled)}
   end
 
   def handle_params(params, _, socket),
@@ -70,10 +74,16 @@ defmodule Noka.ReviewLive do
   def render(assigns) do
     ~H"""
     <main data-rev={@model.rev} data-live={Enum.join(Map.keys(@model.live), " ")}>
-      <h1>Noka · synthetic review</h1>
+      <header class="page-head">
+        <h1>Noka · synthetic review</h1>
+        <nav :if={@studio_enabled} class="top-nav" aria-label="Views">
+          <a href="/" aria-current="page">OT Review</a>
+          <a href="/studio">Interactive Studio</a>
+        </nav>
+      </header>
       <form method="get" phx-change="filter" id="review">
         <Noka.Tree.render node={@model.root} model={@model} query={@filter} />
-        <button>Apply</button> <a href="/">Reset</a>
+        <div class="noka-form-actions"><button type="submit">Apply</button> <a href="/">Reset</a></div>
       </form>
     </main>
     """

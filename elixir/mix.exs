@@ -4,7 +4,7 @@ defmodule Noka.MixProject do
   def project do
     [
       app: :noka,
-      version: "1.0.0",
+      version: "1.0.1",
       elixir: "~> 1.18",
       package: [licenses: ["Apache-2.0"]],
       deps: deps(),

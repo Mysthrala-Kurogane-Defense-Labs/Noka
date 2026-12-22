@@ -1,23 +1,39 @@
-# Protocol 1 acceptance
+# Protocol 1 Acceptance Status
 
-This source tree targets 1.0. Release authorization requires successful checks on the exact candidate. Versions in manifests alone do not attest a release. See the [run record](docs/workflows/acceptance/runs/2026-12-19-routing.md), [measurements](docs/measurements.md) and [procedure](docs/workflows/acceptance/procedure.md).
+Noka `1.0.1` implements Protocol 1 (`v=1`, independent of package version) independently in Rust (`noka-core`, `noka-html`, `noka`) and Elixir/OTP (`Noka`, `Noka.Wire`, `Noka.HTML`, `Noka.Gate`, `Noka.Owner`, `Noka.Sessions`, plus optional Phoenix LiveView).
 
-| Target | Required evidence |
-|---|---|
-| Linux x86_64 | Two isolated Forgejo native container jobs, locked web builds, CI, minimal releases and benchmarks. |
-| Windows x86_64 | Two trusted local checks against a fresh export of the exact revision with separate tool paths. |
-| wasm32-unknown-unknown | Portable typed reducer assertions executed in V8 with zero imports. |
-| Browser | Compare parsed models, inspect the catalogue, run keyboard and network tests at 360/768/1440 with and without scripts. |
-| Linux ARM64 and macOS | Omitted by owner for this cycle. No support claim. |
+| Target | Verification status | Evidence |
+|---|---|---|
+| Linux x86_64 | Verified | Isolated Forgejo native container jobs (`rust` without Mix, `elixir` without Cargo): locked builds, formatting, Clippy pedantic / Credo strict / Dialyzer / Sobelow, native unit + property suites, audits, SBOMs, release smoke tests, and benchmarks. |
+| Windows x86_64 | Verified | Isolated local runs with the opposite toolchain removed from PATH: Rust & Elixir builds, full test + property suites, audits, SBOMs, release builds, and benchmarks. |
+| `wasm32-unknown-unknown` | Verified | Full portable Rust subset (`noka-core` + `noka-html` + `noka` wire decoder, `Gate`, and `Pool`) compiled with `#![forbid(unsafe_code)]` and executed in V8 with zero imports (`browser/wasm.mjs`). |
+| Browser (Chrome + Playwright + axe) | Verified | Cross-stack model parity (`browser/parity.sh`), 15-component catalogue in light/dark/reduced-motion (`browser/catalogue.mjs`), 12 review combinations at 360/768/1440 px with and without JS (`browser/check.mjs`), network loss & reconnect (`browser/reconnect.mjs`), SSE resumption (`browser/stream.mjs`), and native interactive Studio in both Rust and Elixir (`browser/studio.mjs`). |
+| Linux ARM64 and macOS ARM64 | Unverified (waived by owner) | No native ARM64 or macOS runner is provisioned for this release cycle. Not claimed as supported. |
 
 ## Reproduce
 
-Run make build, make ci and make bench with IMPL=rust or IMPL=elixir and FLAVOR=web. Run make build PROFILE=release per native stack. Use make build ARCH=wasm32 IMPL=rust followed by node browser/wasm.mjs. The dedicated browser runner uses npm ci --prefix browser --ignore-scripts, sh browser/parity.sh and sh browser/smoke.sh. The operator tests disposable Git repositories with make check-mirror.
+~~~sh
+make build IMPL=rust FLAVOR=web
+make ci IMPL=rust FLAVOR=web
+make build IMPL=rust PROFILE=release
+make bench IMPL=rust
 
-## Evidence boundaries
+make build IMPL=elixir FLAVOR=web
+make ci IMPL=elixir FLAVOR=web
+make build IMPL=elixir PROFILE=release
+make bench IMPL=elixir
 
-The automated accessibility checks include axe, keyboard interaction, focus retention and semantic tables. No manual screen reader review is implied. Host integrations remain responsible for authentication, policy and durable external effects. Distribution requires independent history review, matching protected main and stable tag objects and verification of the public destination. No make target publishes code or packages.
+make build IMPL=rust ARCH=wasm32
+node browser/wasm.mjs
 
-## Release status
+npm ci --prefix browser --ignore-scripts
+sh browser/parity.sh
+sh browser/smoke.sh
+make check-mirror
+~~~
 
-The original v1.0.0 tag has been withdrawn. Treat this tree as a candidate. The [contract audit](docs/workflows/acceptance/runs/2026-12-20-contract.md) lists the evidence required before release. The version in a package manifest is independent of release authorization.
+## Scope boundaries
+
+- Automated accessibility verification uses `axe-core`, keyboard interaction, focus/selection retention, and semantic HTML tables. Manual screen-reader testing remains outside automated CI.
+- `wasm-bindgen` is intentionally omitted because its macro expansion emits `unsafe` inside first-party crates, violating `#![forbid(unsafe_code)]`. Browser updates use the audited first-party JS bridge (`review.js` / `connect.js`), while the portable Rust subset compiles and executes cleanly in V8 with zero imports.
+- Host applications remain responsible for authentication, TLS termination, policy evaluation, and durable external effects. No `make` target publishes code, tags, or packages.

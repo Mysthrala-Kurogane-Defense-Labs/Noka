@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 use std::collections::{BTreeMap, BTreeSet};
+
 pub type Map = BTreeMap<String, Value>;
 pub type Result<T> = std::result::Result<T, &'static str>;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Value {
     Text(String),
@@ -10,16 +12,25 @@ pub enum Value {
     List(Vec<Self>),
     Object(Map),
 }
+
 const BAD: &str = "E_SCHEMA";
 const LIMIT: &str = "E_LIMIT";
 const ID: &str = "E_ID";
 pub const MAX: i64 = 9_007_199_254_740_991;
+
+/// Validate a protocol v1 identifier (`^[a-z][a-z0-9_]{0,63}$`).
+#[must_use]
+pub fn is_valid_id(s: &str) -> bool {
+    valid(s)
+}
+
 fn valid(s: &str) -> bool {
     s.len() <= 64
         && s.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
         && s.bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
+
 fn string(v: Option<&Value>) -> Result<&str> {
     if let Some(Value::Text(s)) = v {
         Ok(s)
@@ -27,10 +38,32 @@ fn string(v: Option<&Value>) -> Result<&str> {
         Err(BAD)
     }
 }
+
 fn identifier(v: Option<&Value>) -> Result<&str> {
     let s = string(v)?;
     if valid(s) { Ok(s) } else { Err(ID) }
 }
+
+fn opt_string(n: &Map, key: &str, expected: &mut usize) -> Result<bool> {
+    if let Some(v) = n.get(key) {
+        string(Some(v))?;
+        *expected += 1;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+fn opt_id(n: &Map, key: &str, expected: &mut usize) -> Result<bool> {
+    if let Some(v) = n.get(key) {
+        identifier(Some(v))?;
+        *expected += 1;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
 fn object(v: &Value) -> Result<&Map> {
     if let Value::Object(m) = v {
         Ok(m)
@@ -38,12 +71,28 @@ fn object(v: &Value) -> Result<&Map> {
         Err(BAD)
     }
 }
+
+fn string_list(v: Option<&Value>) -> Result<&[Value]> {
+    if let Some(Value::List(xs)) = v
+        && xs.iter().all(|x| matches!(x, Value::Text(_)))
+    {
+        Ok(xs)
+    } else {
+        Err(BAD)
+    }
+}
+
+fn safe_int(v: &Value) -> bool {
+    matches!(v, Value::Number(i) if (-MAX..=MAX).contains(i))
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Frame {
     pub view: String,
     pub rev: i64,
     pub change: Change,
 }
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Change {
     Init(Map),
@@ -52,7 +101,8 @@ pub enum Change {
     Remove(String),
     Snapshot(Map, Vec<String>),
 }
-/// Parse a decoded message.
+
+/// Parse a decoded message into a typed protocol frame.
 /// # Errors
 /// Returns a protocol error for malformed fields.
 pub fn parse(m: &Map) -> Result<Frame> {
@@ -94,49 +144,128 @@ pub fn parse(m: &Map) -> Result<Frame> {
         change,
     })
 }
-fn schema(n: &Map) -> Result<()> {
-    use Value::{Flag, List, Number, Text};
-    let kind = string(n.get("type"))?;
-    if n.get("state").is_some()
-        && !matches!(
-            string(n.get("state"))?,
-            "ready" | "loading" | "empty" | "error"
-        )
-    {
+
+fn schema_table(n: &Map, expected: &mut usize) -> Result<()> {
+    if n.contains_key("items") {
+        string_list(n.get("items"))?;
+        *expected += 1;
+        return Ok(());
+    }
+    let cols = string_list(n.get("columns"))?;
+    if cols.is_empty() {
         return Err(BAD);
     }
-    let len = n.len() - usize::from(n.contains_key("state"));
-    let v = n.get("value");
-    let items = n.get("items");
-    let strings = matches!(items,Some(List(xs)) if xs.iter().all(|x|matches!(x,Text(_))));
-    let number = |x: &Value| matches!(x,Number(i) if (-MAX..=MAX).contains(i));
-    let ok = match kind {
+    let Some(Value::List(rows)) = n.get("rows") else {
+        return Err(BAD);
+    };
+    for row in rows {
+        let cells = string_list(Some(row))?;
+        if cells.len() != cols.len() {
+            return Err(BAD);
+        }
+    }
+    *expected += 2;
+    Ok(())
+}
+
+fn schema_chart(n: &Map, expected: &mut usize) -> Result<()> {
+    let Some(Value::List(xs)) = n.get("items") else {
+        return Err(BAD);
+    };
+    if !xs.iter().all(safe_int) {
+        return Err(BAD);
+    }
+    *expected += 1;
+    if let Some(labels) = n.get("labels") {
+        let ls = string_list(Some(labels))?;
+        if ls.len() != xs.len() {
+            return Err(BAD);
+        }
+        *expected += 1;
+    }
+    opt_string(n, "unit", expected)?;
+    Ok(())
+}
+
+fn schema(n: &Map) -> Result<()> {
+    let kind = string(n.get("type"))?;
+    let mut expected = 2usize;
+    if let Some(st) = n.get("state") {
+        if !matches!(string(Some(st))?, "ready" | "loading" | "empty" | "error") {
+            return Err(BAD);
+        }
+        expected += 1;
+    }
+    match kind {
         "stack" | "grid" | "tabs" => {
-            return if len == 3 && matches!(n.get("children"), Some(List(_))) {
+            if !matches!(n.get("children"), Some(Value::List(_))) {
+                return Err(BAD);
+            }
+            expected += 1;
+            opt_string(n, "label", &mut expected)?;
+            return if n.len() == expected {
                 Ok(())
             } else {
                 Err(BAD)
             };
         }
-        "heading" | "text" | "button" => len == 3,
-        "metric" => len == 4 && v.is_some_and(number),
-        "checkbox" => len == 4 && matches!(v, Some(Flag(_))),
-        "input" => len == 4 && matches!(v, Some(Text(_))),
-        "select" => {
-            len == 5
-                && strings
-                && matches!(items,Some(List(xs)) if v.is_some_and(|x|xs.contains(x)))
+        _ => {
+            string(n.get("label"))?;
+            expected += 1;
         }
-        "table" | "diff" | "evidence" => len == 4 && strings,
-        "line" | "bar" => len == 4 && matches!(items,Some(List(xs)) if xs.iter().all(number)),
-        _ => false,
-    };
-    if ok && matches!(n.get("label"), Some(Text(_))) {
+    }
+    match kind {
+        "heading" | "text" => {}
+        "button" => {
+            let has_action = opt_id(n, "action", &mut expected)?;
+            let has_object = opt_id(n, "object", &mut expected)?;
+            if has_object && !has_action {
+                return Err(BAD);
+            }
+        }
+        "metric" => {
+            if !n.get("value").is_some_and(safe_int) {
+                return Err(BAD);
+            }
+            expected += 1;
+            opt_string(n, "unit", &mut expected)?;
+        }
+        "checkbox" => {
+            if !matches!(n.get("value"), Some(Value::Flag(_))) {
+                return Err(BAD);
+            }
+            expected += 1;
+        }
+        "input" => {
+            string(n.get("value"))?;
+            expected += 1;
+            opt_string(n, "placeholder", &mut expected)?;
+            opt_id(n, "filter_target", &mut expected)?;
+        }
+        "select" => {
+            let xs = string_list(n.get("items"))?;
+            let val = n.get("value").ok_or(BAD)?;
+            if !matches!(val, Value::Text(_)) || !xs.contains(val) {
+                return Err(BAD);
+            }
+            expected += 2;
+            opt_id(n, "filter_target", &mut expected)?;
+        }
+        "table" => schema_table(n, &mut expected)?,
+        "line" | "bar" => schema_chart(n, &mut expected)?,
+        "diff" | "evidence" => {
+            string_list(n.get("items"))?;
+            expected += 1;
+        }
+        _ => return Err(BAD),
+    }
+    if n.len() == expected {
         Ok(())
     } else {
         Err(BAD)
     }
 }
+
 fn scan(
     n: &Map,
     depth: usize,
@@ -174,13 +303,16 @@ fn scan(
     }
     Ok(())
 }
+
 fn size(v: &Value) -> usize {
     match v {
         Value::Text(s) => s.len() + 3,
         Value::List(xs) => xs.iter().map(size).sum::<usize>() + 2,
-        _ => 18,
+        Value::Object(m) => 2 + m.iter().map(|(k, x)| k.len() + 4 + size(x)).sum::<usize>(),
+        Value::Number(_) | Value::Flag(_) => 18,
     }
 }
+
 fn edit(n: &mut Map, id: &str, op: &Change) -> Result<bool> {
     if string(n.get("id"))? == id {
         match op {
@@ -220,6 +352,7 @@ fn edit(n: &mut Map, id: &str, op: &Change) -> Result<bool> {
     }
     Ok(false)
 }
+
 #[derive(Clone, Default, Debug, Eq, PartialEq)]
 pub struct Local {
     pub focus: bool,
@@ -229,6 +362,20 @@ pub struct Local {
     pub filter: String,
     pub pending: Option<String>,
 }
+
+impl Local {
+    pub fn reset(&mut self) {
+        self.dirty = None;
+        self.pending = None;
+    }
+
+    pub fn acknowledge(&mut self, event: &str) {
+        if self.pending.as_deref() == Some(event) {
+            self.reset();
+        }
+    }
+}
+
 #[derive(Clone, Default, Debug, Eq, PartialEq)]
 pub struct Session {
     root: Map,
@@ -237,6 +384,7 @@ pub struct Session {
     retired: BTreeSet<String>,
     local: BTreeMap<String, Local>,
 }
+
 impl Session {
     /// Commit a bounded group of ordinary UI edits together. Snapshots require
     /// the separate authenticated recovery path.
@@ -258,22 +406,41 @@ impl Session {
     pub fn root(&self) -> &Map {
         &self.root
     }
+
     #[must_use]
     pub fn rev(&self) -> i64 {
         self.last.as_ref().map_or(0, |f| f.rev)
     }
+
+    #[must_use]
+    pub fn view(&self) -> Option<&str> {
+        self.last.as_ref().map(|f| f.view.as_str())
+    }
+
     pub fn local(&mut self, id: &str) -> Option<&mut Local> {
         self.live
             .contains_key(id)
             .then(|| self.local.entry(id.into()).or_default())
     }
+
     pub fn live_ids(&self) -> impl Iterator<Item = &str> {
         self.live.keys().map(String::as_str)
     }
+
+    pub fn retired_ids(&self) -> impl Iterator<Item = &str> {
+        self.retired.iter().map(String::as_str)
+    }
+
+    #[must_use]
+    pub fn node_kind(&self, id: &str) -> Option<&str> {
+        self.live.get(id).map(|(kind, _)| kind.as_str())
+    }
+
     #[must_use]
     pub fn state(&self, id: &str) -> Option<&Local> {
         self.local.get(id)
     }
+
     /// Apply one frame. Only the authenticated host may allow recovery.
     /// # Errors
     /// Invalid or out of sequence changes leave the session intact.
@@ -350,16 +517,6 @@ impl Session {
         Ok(self.rev())
     }
 }
+
 pub mod events;
-impl Local {
-    pub fn reset(&mut self) {
-        self.dirty = None;
-        self.pending = None;
-    }
-    pub fn acknowledge(&mut self, event: &str) {
-        if self.pending.as_deref() == Some(event) {
-            self.reset();
-        }
-    }
-}
 pub mod pool;
